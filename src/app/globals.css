@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root { color-scheme: light; }
+body { @apply bg-slate-50 text-slate-800 antialiased; font-feature-settings: "tnum" 1; }
+
+@layer components {
+  .card { @apply rounded-xl border border-slate-200 bg-white shadow-sm; }
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700; }
+  .btn-secondary { @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-50; }
+  .btn-danger { @apply btn bg-expense-600 text-white hover:bg-expense-700; }
+  .btn-ghost { @apply btn text-slate-600 hover:bg-slate-100; }
+  .btn-sm { @apply px-2.5 py-1.5 text-xs; }
+  .input { @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 disabled:bg-slate-100; }
+  .label { @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .table-wrap { @apply overflow-x-auto; }
+  .tbl { @apply w-full text-sm; }
+  /* :where() keeps specificity low so utilities such as text-right on a cell still apply */
+  .tbl :where(th) { @apply whitespace-nowrap border-b border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500; }
+  .tbl :where(td) { @apply border-b border-slate-100 px-3 py-2.5 align-top; }
+  .tbl tbody tr:hover td { @apply bg-slate-50/70; }
+  .num { @apply whitespace-nowrap text-right tabular-nums; }
+  .text-in { @apply text-income-700; }
+  .text-out { @apply text-expense-700; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .card { box-shadow: none; border-color: #ddd; }
+  .print-full { margin: 0 !important; padding: 0 !important; }
+  @page { size: A4 landscape; margin: 12mm; }
+}

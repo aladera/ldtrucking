@@ -1,0 +1,52 @@
+{
+  "name": "ldtrucking",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DL Trucking Services — Expense & Cash Flow Management System",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "db:seed": "tsx scripts/seed.ts",
+    "db:seed:demo": "tsx scripts/seed-demo.ts",
+    "db:backup": "tsx scripts/backup.ts",
+    "import:xlsx": "tsx scripts/import-xlsx.ts",
+    "test": "vitest run",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "db:generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "bcryptjs": "2.4.3",
+    "clsx": "2.1.1",
+    "drizzle-orm": "^0.44.7",
+    "exceljs": "4.4.0",
+    "jose": "6.1.0",
+    "jspdf": "3.0.3",
+    "jspdf-autotable": "5.0.2",
+    "lucide-react": "0.468.0",
+    "next": "15.5.29",
+    "pg": "^8.16.3",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "recharts": "2.15.4",
+    "server-only": "^0.0.1",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "2.4.6",
+    "@types/node": "22.10.2",
+    "@types/pg": "^8.15.6",
+    "@types/react": "19.1.12",
+    "@types/react-dom": "19.1.9",
+    "autoprefixer": "10.4.20",
+    "drizzle-kit": "^0.31.6",
+    "postcss": "8.4.49",
+    "tailwindcss": "3.4.19",
+    "tsx": "^4.23.15",
+    "typescript": "5.7.2",
+    "vitest": "2.1.8"
+  }
+}

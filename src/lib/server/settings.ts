@@ -1,0 +1,54 @@
+import { db, schema } from "@/db";
+import { eq, sql } from "drizzle-orm";
+import { DEFAULT_PAYROLL_RATES, type PayrollRates } from "@/lib/payroll";
+
+export interface AppSettings {
+  companyName: string;
+  /** "company" = real (manual + imported) records only; "demo" = demo records only */
+  dataView: "company" | "demo";
+  /** Default days after a billing period ends before a collection is due */
+  collectionTermDays: number;
+  /** An expense is "unusually high" above this multiple of its category's median */
+  unusualMultiplier: number;
+  /** Odometer jump (km) above which a reading is flagged */
+  odometerLargeJumpKm: number;
+  /** Days before a VAT due date to start reminding */
+  vatReminderDays: number;
+  /** Budget beginning balance (centavos) and its date */
+  budgetBeginningBalance: number;
+  budgetBeginningDate: string | null;
+  defaultClient: string;
+  paymentMethods: string[];
+  /** Government contribution & withholding tax tables used by Payroll */
+  payrollRates: PayrollRates;
+}
+
+export const DEFAULT_SETTINGS: AppSettings = {
+  companyName: "Dumlan Trucking Services",
+  dataView: "company",
+  collectionTermDays: 45,
+  unusualMultiplier: 2.5,
+  odometerLargeJumpKm: 3000,
+  vatReminderDays: 30,
+  budgetBeginningBalance: 0,
+  budgetBeginningDate: null,
+  defaultClient: "",
+  paymentMethods: ["Cash", "Check", "Bank Transfer", "GCash", "Fleet Card", "Credit Card", "Other"],
+  payrollRates: DEFAULT_PAYROLL_RATES,
+};
+
+export async function getSettings(): Promise<AppSettings> {
+  const rows = await db.select().from(schema.settings);
+  const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+  for (const r of rows) if (r.key in DEFAULT_SETTINGS) out[r.key] = r.value;
+  return out as unknown as AppSettings;
+}
+
+export async function saveSettings(patch: Partial<AppSettings>, tx: Pick<typeof db, "insert" | "delete"> = db) {
+  for (const [key, value] of Object.entries(patch)) {
+    if (!(key in DEFAULT_SETTINGS) || value === undefined) continue;
+    if (value === null) { await tx.delete(schema.settings).where(eq(schema.settings.key, key)); continue; } // back to default
+    await tx.insert(schema.settings).values({ key, value: value as never })
+      .onConflictDoUpdate({ target: schema.settings.key, set: { value: value as never, updatedAt: sql`now()` } });
+  }
+}

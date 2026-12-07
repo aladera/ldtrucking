@@ -1,0 +1,120 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL ?? "postgresql://postgres:postgres@localhost:5432/ldtrucking_test";
+process.env.AUTH_SECRET ??= "test-secret-test-secret-test-secret-1234";
+
+const { db, pool, schema } = await import("@/db");
+const { migrate } = await import("drizzle-orm/node-postgres/migrator");
+const { sql, eq, like } = await import("drizzle-orm");
+const P = await import("@/lib/server/payroll");
+const { employeeSchema, loanSchema, payrollRunSchema, payrollItemInputSchema } = await import("@/lib/validation");
+const { sssContribution, philhealthContribution, pagibigContribution } = await import("@/lib/payroll");
+
+const peso = (n: number) => Math.round(n * 100);
+let user: { id: string; name: string };
+let driver: { id: string }, helper: { id: string };
+
+beforeAll(async () => {
+  await migrate(db, { migrationsFolder: "./src/db/migrations" });
+  await db.execute(sql`truncate table payroll_loan_deductions, payroll_items, payroll_runs, employee_loans, employees, audit_logs, expenses, expense_categories, settings, users cascade`);
+  const [u] = await db.insert(schema.users).values({ email: "p@test.ph", name: "Payroll Tester", role: "FINANCE", passwordHash: "x" }).returning();
+  user = { id: u.id, name: u.name };
+  for (const n of ["Base Salary", "Overtime Pay", "Double Trip Pay"]) await db.insert(schema.expenseCategories).values({ name: n });
+  driver = await P.saveEmployee(user, null, employeeSchema.parse({ name: "Juan Driver", position: "Driver", vehicle: "NFS", dailyRate: "750", tripRate: "500", active: "on" }));
+  helper = await P.saveEmployee(user, null, employeeSchema.parse({ name: "Pedro Helper", position: "Helper", vehicle: "NFS", dailyRate: "610", active: "on", isMinimumWageEarner: "on" }));
+  await P.saveLoan(user, null, loanSchema.parse({ employeeId: driver.id, type: "CASH_ADVANCE", principal: "1500", deductionPerRun: "1000", startDate: "2026-11-01", active: "on" }));
+});
+afterAll(async () => { await pool.end(); });
+
+const run = (start: string, end: string, pay: string, extra: Record<string, string> = {}) => payrollRunSchema.parse({ periodStart: start, periodEnd: end, payDate: pay, ...extra });
+const input = (o: Record<string, string>) => payrollItemInputSchema.parse(o);
+
+describe("weekly payroll", () => {
+  let w1 = "", w4 = "";
+  it("creates a run with every active employee and computes pay, trips, OT and loans", async () => {
+    w1 = (await P.createRun(user, run("2026-11-30", "2026-12-06", "2026-12-07"))).id;
+    let r = (await P.getRun(w1))!;
+    expect(r.items).toHaveLength(2);
+    const d = r.items.find((i) => i.employeeId === driver.id)!, h = r.items.find((i) => i.employeeId === helper.id)!;
+    await P.saveRunInputs(user, w1, [
+      { itemId: d.id, ...input({ daysWorked: "6", trips: "2", otHours: "4" }) },
+      { itemId: h.id, ...input({ daysWorked: "6", otherDeductions: "100" }) },
+    ]);
+    r = (await P.getRun(w1))!;
+    const dd = r.items.find((i) => i.employeeId === driver.id)!;
+    expect(dd.basicPay).toBe("4500.00");
+    expect(dd.tripPay).toBe("1000.00");
+    expect(dd.otPay).toBe("468.76"); // 750/8×1.25 = 117.19 × 4
+    expect(dd.sssEe).toBe("0.00"); // contributions not deducted in this run
+    expect(dd.loanDeductions).toBe("1000.00");
+    expect(Number(dd.withholdingTax)).toBeGreaterThan(0);
+    const hh = r.items.find((i) => i.employeeId === helper.id)!;
+    expect(hh.withholdingTax).toBe("0.00"); // minimum wage earner
+    expect(hh.netPay).toBe("3560.00");
+  });
+
+  it("finalizes and posts gross pay to Expenses per vehicle; blocks edits until reopened", async () => {
+    const posted = await P.finalizeRun(user, w1);
+    const exp = await db.select().from(schema.expenses).where(eq(schema.expenses.importRef, `payroll:${w1}`));
+    expect(exp.reduce((a, e) => a + peso(Number(e.amount)), 0)).toBe(posted);
+    expect(posted).toBe(peso(4500 + 1000 + 468.76 + 3660));
+    expect(exp.every((e) => e.vehicle === "NFS")).toBe(true);
+    const r = (await P.getRun(w1))!;
+    await expect(P.saveRunInputs(user, w1, [{ itemId: r.items[0].id, ...input({ daysWorked: "1" }) }])).rejects.toThrow(/finalized/);
+    const loans = await P.loansWithBalance(driver.id);
+    expect(loans[0].balance).toBe(peso(500));
+  });
+
+  it("refuses overlapping pay periods", async () => {
+    await expect(P.createRun(user, run("2026-12-05", "2026-12-11", "2026-12-12"))).rejects.toThrow(/overlaps/);
+  });
+
+  it("deducts the month's contributions in the last run using month-to-date pay; loan stops at its balance", async () => {
+    const w2 = (await P.createRun(user, run("2026-12-07", "2026-12-13", "2026-12-14"))).id;
+    let r = (await P.getRun(w2))!;
+    await P.saveRunInputs(user, w2, r.items.map((i) => ({ itemId: i.id, ...input({ daysWorked: "6" }) })));
+    await P.finalizeRun(user, w2);
+    w4 = (await P.createRun(user, run("2026-12-21", "2026-12-27", "2026-12-28", { deductContributions: "on" }))).id;
+    r = (await P.getRun(w4))!;
+    await P.saveRunInputs(user, w4, r.items.map((i) => ({ itemId: i.id, ...input({ daysWorked: "6" }) })));
+    r = (await P.getRun(w4))!;
+    const d = r.items.find((i) => i.employeeId === driver.id)!;
+    // December gross for the driver = (4500+1000+468.76) + 4500 + 4500 = 14,968.76; basic = 13,500
+    const R = (await import("@/lib/server/settings")).DEFAULT_SETTINGS.payrollRates;
+    expect(peso(Number(d.sssEe))).toBe(sssContribution(peso(14968.76), R).ee);
+    expect(peso(Number(d.ec))).toBe(peso(30)); // MSC 15,000
+    expect(peso(Number(d.phicEe))).toBe(philhealthContribution(peso(13500), R).ee);
+    expect(peso(Number(d.hdmfEe))).toBe(pagibigContribution(peso(13500), R).ee);
+    const loans = await P.loansWithBalance(driver.id);
+    expect(loans[0].balance).toBe(0); // second deduction of ₱500 happened in run 2
+    expect(d.loanDeductions).toBe("0.00");
+  });
+
+  it("finalized run cannot be reopened while a later run of the same month is finalized", async () => {
+    await P.finalizeRun(user, w4);
+    await expect(P.reopenRun(user, w1)).rejects.toThrow(/later pay run/);
+    await P.reopenRun(user, w4);
+    expect(await db.select().from(schema.expenses).where(eq(schema.expenses.importRef, `payroll:${w4}`))).toHaveLength(0);
+    await P.finalizeRun(user, w4);
+    const rem = await P.remittances("2026-12");
+    const sss = rem.agencies[0];
+    expect(sss.employee).toBe(rem.totals.sssEe);
+    expect(rem.rows).toHaveLength(2);
+  });
+
+  it("pays the 13th month (1/12 of basic) and produces year-end figures", async () => {
+    const w5 = (await P.createRun(user, run("2026-12-14", "2026-12-20", "2026-12-21", { includeThirteenth: "on" }))).id;
+    const r = (await P.getRun(w5))!;
+    const d = r.items.find((i) => i.employeeId === driver.id)!;
+    // basic this year so far: 4500×3 finalized (+0 now) → 13,500 / 12 = 1,125
+    expect(d.thirteenthMonth).toBe("1125.00");
+    await P.finalizeRun(user, w5);
+    const ye = await P.yearEnd(2026);
+    const row = ye.find((x) => x.employeeId === driver.id)!;
+    expect(row.thirteenthPaid).toBe(peso(1125));
+    expect(row.thirteenthBalance).toBe(0);
+    expect(row.taxable).toBe(row.gross - row.exempt13 - row.eeContrib);
+    const exp13 = await db.select().from(schema.expenses).where(like(schema.expenses.description, "%13th month%"));
+    expect(exp13.length).toBe(1);
+  });
+});
