@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
+import { Logo } from "./Logo";
 import {
   LayoutDashboard, ArrowDownToLine, Receipt, Landmark, PiggyBank, Truck, CalendarRange, FileBarChart,
   Percent, Calculator, Gauge, Settings, Menu, X, LogOut, Wallet, Users,
@@ -33,10 +34,10 @@ export function Sidebar({ user, roleLabel, logoutAction, perms }: { user: { name
   const nav = (
     <nav className="flex h-full flex-col">
       <div className="flex items-center gap-2 px-5 py-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white"><Truck className="h-5 w-5" /></div>
+        <Logo size={38} className="shrink-0 rounded-[9px] ring-1 ring-white/15" />
         <div className="leading-tight">
-          <p className="text-sm font-semibold text-white">Dumlan Trucking</p>
-          <p className="text-xs text-slate-400">Financial Management</p>
+          <p className="text-sm font-semibold text-white">LD Trucking Services</p>
+          <p className="text-xs text-slate-400">Expense &amp; Cash Flow Management</p>
         </div>
       </div>
       <ul className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
@@ -63,7 +64,7 @@ export function Sidebar({ user, roleLabel, logoutAction, perms }: { user: { name
   return (
     <>
       <header className="no-print sticky top-0 z-30 flex items-center justify-between bg-brand-900 px-4 py-3 lg:hidden">
-        <span className="flex items-center gap-2 text-sm font-semibold text-white"><Truck className="h-5 w-5" />Dumlan Trucking</span>
+        <span className="flex items-center gap-2 text-sm font-semibold text-white"><Logo size={26} />LD Trucking Services</span>
         <button onClick={() => setOpen(true)} className="text-white" aria-label="Open menu"><Menu className="h-6 w-6" /></button>
       </header>
       <aside className="no-print fixed inset-y-0 left-0 z-20 hidden w-64 bg-brand-900 lg:block">{nav}</aside>

@@ -24,7 +24,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  companyName: "Dumlan Trucking Services",
+  companyName: "LD Trucking Services",
   dataView: "company",
   collectionTermDays: 45,
   unusualMultiplier: 2.5,

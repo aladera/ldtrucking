@@ -1,4 +1,4 @@
-// Dumlan Trucking Services — Expense & Cash Flow Management System
+// LD Trucking Services — Expense & Cash Flow Management System
 // Database schema (PostgreSQL / Supabase).
 //
 // All money columns are NUMERIC(14,2) (exact decimal). Running balances, cumulative

@@ -21,7 +21,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // Licenses and clearances that have lapsed or lapse within 30 days (only for users who can see employee records)
   const docs = expiryAlerts(emps, todayISO());
   const expired = docs.filter((x) => x.state === "expired"), soon = docs.filter((x) => x.state === "soon");
-  const who = (xs: typeof docs) => xs.slice(0, 2).map((x) => `${x.name} – ${x.label.toLowerCase()}`).join("; ") + (xs.length > 2 ? `; +${xs.length - 2} more` : "");
+  const who = (xs: typeof docs) => xs.slice(0, 2).map((x) => `${x.name} – ${x.label}`).join("; ") + (xs.length > 2 ? `; +${xs.length - 2} more` : "");
   if (soon.length) d.alerts.unshift({ level: "warning", text: `${soon.length} employee license/clearance(s) expire within 30 days: ${who(soon)}.`, href: "/employees" });
   if (expired.length) d.alerts.unshift({ level: "danger", text: `${expired.length} employee license/clearance(s) have expired: ${who(expired)}.`, href: "/employees" });
   const k = d.kpis;
