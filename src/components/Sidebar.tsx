@@ -5,10 +5,10 @@ import { useState } from "react";
 import clsx from "clsx";
 import {
   LayoutDashboard, ArrowDownToLine, Receipt, Landmark, PiggyBank, Truck, CalendarRange, FileBarChart,
-  Percent, Calculator, Gauge, Settings, Menu, X, LogOut, Wallet,
+  Percent, Calculator, Gauge, Settings, Menu, X, LogOut, Wallet, Users,
 } from "lucide-react";
 
-const NAV = [
+const NAV: { href: string; label: string; icon: typeof Users; needs?: string }[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/cash-in", label: "Cash In", icon: ArrowDownToLine },
   { href: "/expenses", label: "Expenses", icon: Receipt },
@@ -20,11 +20,12 @@ const NAV = [
   { href: "/vat", label: "VAT Tracker", icon: Percent },
   { href: "/accounting-fees", label: "Accounting Fees", icon: Calculator },
   { href: "/odometer", label: "Odometer Log", icon: Gauge },
+  { href: "/employees", label: "Employees", icon: Users, needs: "employees" },
   { href: "/payroll", label: "Payroll", icon: Wallet, needs: "payroll" },
   { href: "/settings", label: "Settings & Users", icon: Settings },
 ];
 
-export function Sidebar({ user, roleLabel, logoutAction, canPayroll }: { user: { name: string; email: string }; roleLabel: string; logoutAction: () => Promise<void>; canPayroll: boolean }) {
+export function Sidebar({ user, roleLabel, logoutAction, perms }: { user: { name: string; email: string }; roleLabel: string; logoutAction: () => Promise<void>; perms: string[] }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
@@ -39,7 +40,7 @@ export function Sidebar({ user, roleLabel, logoutAction, canPayroll }: { user: {
         </div>
       </div>
       <ul className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
-        {NAV.filter((n) => !("needs" in n) || canPayroll).map((n) => (
+        {NAV.filter((n) => !n.needs || perms.includes(n.needs)).map((n) => (
           <li key={n.href}>
             <Link href={n.href} onClick={() => setOpen(false)} aria-current={active(n.href) ? "page" : undefined}
               className={clsx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition",

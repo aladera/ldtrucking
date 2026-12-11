@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const settings = await getSettings();
   return (
     <div className="min-h-screen">
-      <Sidebar user={user} roleLabel={ROLE_LABELS[user.role]} logoutAction={logoutAction} canPayroll={can(user.role, "payroll")} />
+      <Sidebar user={user} roleLabel={ROLE_LABELS[user.role]} logoutAction={logoutAction} perms={(["payroll", "employees"] as const).filter((p) => can(user.role, p))} />
       <div className="lg:pl-64">
         {settings.dataView === "demo" && (
           <div className="no-print bg-purple-700 px-4 py-2 text-center text-sm font-medium text-white">

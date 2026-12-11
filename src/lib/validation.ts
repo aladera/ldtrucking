@@ -193,6 +193,52 @@ export function fieldErrors(err: z.ZodError): Record<string, string> {
 }
 
 // ------------------------------------------------------------------ Payroll
+// Employee record (Employees module). Pay rates live in Payroll (payRatesSchema).
+export const employeeProfileSchema = z.object({
+  employeeNo: zTextOpt(30),
+  name: zText(160, "Name"),
+  nickname: zTextOpt(60),
+  position: zText(80, "Position"),
+  vehicle: VEHICLE_ASSIGNMENT,
+  employmentType: zTextOpt(30),
+  hireDate: zDateOpt(),
+  active: zBool(),
+  dateSeparated: zDateOpt(),
+  separationReason: zTextOpt(200),
+  birthDate: zDateOpt(),
+  sex: zTextOpt(10),
+  civilStatus: zTextOpt(20),
+  mobile: zTextOpt(30),
+  email: z.preprocess(blankToUndef, z.string().max(160).email("Enter a valid email").optional()).transform((v) => v ?? null),
+  address: zTextOpt(500),
+  emergencyName: zTextOpt(160),
+  emergencyRelationship: zTextOpt(60),
+  emergencyPhone: zTextOpt(30),
+  sssNo: zTextOpt(20),
+  philhealthNo: zTextOpt(20),
+  pagibigNo: zTextOpt(20),
+  tin: zTextOpt(20),
+  licenseNo: zTextOpt(30),
+  licenseType: zTextOpt(30),
+  licenseRestrictions: zTextOpt(60),
+  licenseExpiry: zDateOpt(),
+  nbiExpiry: zDateOpt(),
+  drugTestExpiry: zDateOpt(),
+  medicalExpiry: zDateOpt(),
+  remarks: zTextOpt(1000),
+}).superRefine((v, ctx) => {
+  if (v.dateSeparated && v.hireDate && v.dateSeparated < v.hireDate) ctx.addIssue({ code: "custom", path: ["dateSeparated"], message: "Cannot be before the date hired" });
+  if (v.birthDate && v.birthDate > new Date().toISOString().slice(0, 10)) ctx.addIssue({ code: "custom", path: ["birthDate"], message: "Cannot be in the future" });
+});
+
+export const payRatesSchema = z.object({
+  dailyRate: zMoneyOpt(),
+  tripRate: zMoneyOpt(),
+  otHourlyRate: zMoneyOpt(),
+  isMinimumWageEarner: zBool(),
+}).refine((v) => (v.dailyRate ?? 0) > 0 || (v.tripRate ?? 0) > 0, { path: ["dailyRate"], message: "Enter a daily rate or a trip rate" });
+
+/** Profile + pay rates in one go (used by imports and tests). */
 export const employeeSchema = z.object({
   employeeNo: zTextOpt(30),
   name: zText(160, "Name"),

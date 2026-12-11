@@ -5,7 +5,7 @@ import clsx from "clsx";
 
 const ITEMS = [
   { href: "/payroll", label: "Pay runs" },
-  { href: "/payroll/employees", label: "Employees" },
+  { href: "/payroll/employees", label: "Pay rates" },
   { href: "/payroll/loans", label: "Loans & cash advances" },
   { href: "/payroll/remittances", label: "Contributions & remittances" },
   { href: "/payroll/year-end", label: "13th month & year-end" },

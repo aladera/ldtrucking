@@ -13,6 +13,8 @@ import { monthlyCashFlow } from "@/lib/finance";
 import { CASH_IN_CATEGORY_LABELS, VEHICLE_LABELS } from "./queries/common";
 import type { Permission } from "@/lib/permissions";
 import { finalizedItems, remittances as remittanceSummary, yearEnd } from "./payroll";
+import { listEmployeeProfiles } from "./employees";
+import { employeeExpiries, missingGovIds, serviceLength } from "@/lib/employees";
 
 export type ColType = "text" | "money" | "date" | "int" | "pct";
 export interface Column { key: string; label: string; type?: ColType }
@@ -23,7 +25,7 @@ export interface ReportResult {
 export interface ReportFilters { range: DateRange; vehicle?: string; categoryId?: string; q?: string; year?: number; status?: string }
 type FilterKind = "date" | "vehicle" | "category" | "search" | "year" | "status";
 
-export interface ReportDef { slug: string; title: string; description: string; group: string; filters: FilterKind[]; defaultRange?: string; permission?: Permission; run: (f: ReportFilters) => Promise<ReportResult> }
+export interface ReportDef { slug: string; title: string; description: string; group: string; filters: FilterKind[]; defaultRange?: string; permission?: Permission; statusOptions?: string[]; run: (f: ReportFilters) => Promise<ReportResult> }
 
 const GROUPS = [
   { key: "fuel", label: "Fuel", match: (c: string) => c === "Fuel" },
@@ -256,6 +258,33 @@ export const REPORTS: ReportDef[] = [
         title: "Mileage Report", subtitle: rangeText(f), rows,
         columns: [{ key: "vehicle", label: "Vehicle" }, { key: "date", label: "Date", type: "date" }, { key: "reading", label: "Reading (km)", type: "int" }, { key: "km", label: "Km since previous", type: "int" }, { key: "status", label: "Data check" }, { key: "notes", label: "Notes" }],
         notes: d.map((v) => `${v.vehicle}: latest ${v.summary.latestReading?.toLocaleString() ?? "—"} km, ${v.summary.totalKm.toLocaleString()} valid km logged, ${v.summary.flagged} flagged, ${v.summary.missing} missing.`),
+      };
+    },
+  },
+  {
+    slug: "employee-masterlist", group: "Employees", permission: "employees", title: "Employee Masterlist", description: "Every employee with position, vehicle, contact, government numbers and license / clearance expiry.",
+    filters: ["status", "vehicle", "search"], statusOptions: ["Active", "Inactive"],
+    run: async (f) => {
+      const today = todayISO();
+      const status = f.status === "Inactive" ? "inactive" : f.status === "Active" ? "active" : "all";
+      const emps = (await listEmployeeProfiles({ status, q: f.q })).filter((e) => !f.vehicle || e.vehicle === f.vehicle);
+      const rows = emps.map((e) => {
+        const exp = employeeExpiries(e, today).filter((x) => x.state !== "ok");
+        return {
+          employeeNo: e.employeeNo, name: e.name, position: e.position, type: e.employmentType, vehicle: VEHICLE_LABELS[e.vehicle], hireDate: e.hireDate,
+          service: serviceLength(e.hireDate, e.dateSeparated ?? today), mobile: e.mobile, sss: e.sssNo, philhealth: e.philhealthNo, pagibig: e.pagibigNo, tin: e.tin,
+          license: e.licenseNo, licenseExpiry: e.licenseExpiry,
+          attention: [...exp.map((x) => `${x.label} ${x.state === "expired" ? "expired" : "expiring"}`), ...(missingGovIds(e).length ? [`No ${missingGovIds(e).join("/")}`] : [])].join("; "),
+          status: e.active ? "Active" : e.dateSeparated ? `Separated ${formatDate(e.dateSeparated)}` : "Inactive",
+        };
+      });
+      return {
+        title: "Employee Masterlist", subtitle: `As of ${formatDate(today)} · ${rows.length} employee(s)`, rows,
+        columns: [{ key: "employeeNo", label: "Emp. no." }, { key: "name", label: "Name" }, { key: "position", label: "Position" }, { key: "type", label: "Status type" }, { key: "vehicle", label: "Vehicle" },
+          { key: "hireDate", label: "Date hired", type: "date" }, { key: "service", label: "Service" }, { key: "mobile", label: "Mobile" }, { key: "sss", label: "SSS no." }, { key: "philhealth", label: "PhilHealth no." },
+          { key: "pagibig", label: "Pag-IBIG no." }, { key: "tin", label: "TIN" }, { key: "license", label: "License no." }, { key: "licenseExpiry", label: "License expiry", type: "date" },
+          { key: "attention", label: "Needs attention" }, { key: "status", label: "Status" }],
+        notes: ["“Needs attention” lists licenses and clearances that are expired or expire within 30 days, and missing government numbers."],
       };
     },
   },

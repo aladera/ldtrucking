@@ -20,7 +20,7 @@ export default async function PayrollRunsPage({ searchParams }: { searchParams: 
   return (
     <div className="space-y-6">
       {sp(params, "saved") === "deleted" && <Alert level="success">Draft pay run deleted.</Alert>}
-      {emps.length === 0 && <Alert level="warning">Add your drivers and helpers under <Link className="font-semibold underline" href="/payroll/employees">Employees</Link> before creating a pay run.</Alert>}
+      {emps.length === 0 && <Alert level="warning">Before creating a pay run, add your drivers and helpers under <Link className="font-semibold underline" href="/employees">Employees</Link>, then set their daily or trip rate under <Link className="font-semibold underline" href="/payroll/employees">Pay rates</Link>.</Alert>}
       <Card title="New weekly pay run">
         <SimpleForm action={createRunAction} columns={3} submitLabel="Create pay run"
           initial={{ periodStart: lastWeek.start, periodEnd: lastWeek.end, payDate, deductContributions: lastRunOfMonth }}

@@ -28,7 +28,7 @@ describe("role-based access", () => {
       const src = readFileSync(f, "utf8");
       const fns = [...src.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{([\s\S]*?)\n\}/g)];
       expect(fns.length, f).toBeGreaterThan(0);
-      for (const [, name, body] of fns) expect(body, `${f} → ${name}`).toMatch(/requirePermission\("(finance:write|admin|import|payroll)"\)/);
+      for (const [, name, body] of fns) expect(body, `${f} → ${name}`).toMatch(/requirePermission\("(finance:write|admin|import|payroll|employees)"\)/);
     }
   });
 

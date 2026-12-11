@@ -13,7 +13,7 @@ import { AttachmentInput } from "./Attachments";
 export type FieldSpec = {
   name: string;
   label: string;
-  type?: "text" | "date" | "money" | "number" | "select" | "checkbox" | "textarea" | "email" | "password";
+  type?: "text" | "date" | "money" | "number" | "select" | "checkbox" | "textarea" | "email" | "password" | "heading";
   options?: { value: string; label: string }[];
   required?: boolean;
   hint?: string;
@@ -59,6 +59,13 @@ export function SimpleForm({
           const common = { name: f.name, required: f.required, className: "input", "aria-invalid": !!fe[f.name] || undefined };
           let control: React.ReactNode;
           switch (f.type) {
+            case "heading":
+              return (
+                <div key={f.name} className="col-span-full -mb-1 border-b border-slate-100 pb-1 pt-2 first:pt-0">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{f.label}</h3>
+                  {f.hint && <p className="mt-0.5 text-xs text-slate-400">{f.hint}</p>}
+                </div>
+              );
             case "select":
               control = <select {...common} defaultValue={val(f.name)}>{!f.required && <option value="">—</option>}{f.required && <option value="">Select…</option>}{f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
               break;

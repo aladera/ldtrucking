@@ -1,20 +1,29 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/server/auth";
 import { dashboardData } from "@/lib/server/queries/summary";
-import { resolveRange, formatDate } from "@/lib/dates";
+import { resolveRange, formatDate, todayISO } from "@/lib/dates";
 import { sp, type SearchParams } from "@/lib/server/queries/common";
 import { Card, KpiCard, PageHeader, Alert } from "@/components/ui";
 import { DateRangeFilter } from "@/components/client";
 import { CashInOutChart, NetCashFlowChart, CategoryDonut, VehicleChart, BudgetVsActualChart, BalanceTrendChart, TopCategoriesChart } from "@/components/Charts";
 import { centsToNumber, peso } from "@/lib/money";
+import { can } from "@/lib/permissions";
+import { listEmployeeProfiles } from "@/lib/server/employees";
+import { expiryAlerts } from "@/lib/employees";
 
 export const metadata = { title: "Dashboard" };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  await requirePage();
+  const user = await requirePage();
   const params = await searchParams;
   const range = resolveRange(sp(params, "range"), sp(params, "from"), sp(params, "to"));
-  const d = await dashboardData(range);
+  const [d, emps] = await Promise.all([dashboardData(range), can(user.role, "employees") ? listEmployeeProfiles({ status: "active" }) : Promise.resolve([])]);
+  // Licenses and clearances that have lapsed or lapse within 30 days (only for users who can see employee records)
+  const docs = expiryAlerts(emps, todayISO());
+  const expired = docs.filter((x) => x.state === "expired"), soon = docs.filter((x) => x.state === "soon");
+  const who = (xs: typeof docs) => xs.slice(0, 2).map((x) => `${x.name} – ${x.label.toLowerCase()}`).join("; ") + (xs.length > 2 ? `; +${xs.length - 2} more` : "");
+  if (soon.length) d.alerts.unshift({ level: "warning", text: `${soon.length} employee license/clearance(s) expire within 30 days: ${who(soon)}.`, href: "/employees" });
+  if (expired.length) d.alerts.unshift({ level: "danger", text: `${expired.length} employee license/clearance(s) have expired: ${who(expired)}.`, href: "/employees" });
   const k = d.kpis;
   const n = (xs: { [k: string]: unknown }[], keys: string[]) => xs.map((x) => Object.fromEntries(Object.entries(x).map(([kk, v]) => [kk, keys.includes(kk) ? centsToNumber(v as number) : v])));
   const cf = n(d.cashflow, ["cashIn", "cashOut", "net", "running", "budget"]) as never[];

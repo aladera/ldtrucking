@@ -118,3 +118,30 @@ describe("weekly payroll", () => {
     expect(exp13.length).toBe(1);
   });
 });
+
+describe("employees module and pay rates", () => {
+  it("adds an employee record without pay, keeps them out of pay runs until a rate is set", async () => {
+    const E = await import("@/lib/server/employees");
+    const { employeeProfileSchema, payRatesSchema } = await import("@/lib/validation");
+    const rec = await E.saveEmployeeProfile(user, null, employeeProfileSchema.parse({
+      name: "Mario Reliever", employeeNo: "D-009", position: "Driver", vehicle: "NIG", active: "on", mobile: "0917 000 0000", licenseExpiry: "2027-03-01",
+    }));
+    expect(rec.dailyRate).toBe("0.00");
+    expect((await P.listEmployees(true)).some((e) => e.id === rec.id)).toBe(false);
+
+    // employee numbers must be unique
+    await expect(E.saveEmployeeProfile(user, null, employeeProfileSchema.parse({ name: "Other", employeeNo: "D-009", position: "Helper", vehicle: "NIG", active: "on" }))).rejects.toThrow(/already used/);
+
+    // editing the record never touches pay; setting pay never touches the record
+    await P.savePayRates(user, rec.id, payRatesSchema.parse({ dailyRate: "800", tripRate: "" }));
+    await E.saveEmployeeProfile(user, rec.id, employeeProfileSchema.parse({ name: "Mario Reliever", employeeNo: "D-009", position: "Driver", vehicle: "NIG", active: "on", mobile: "0918 111 1111" }));
+    const after = (await P.getEmployee(rec.id))!;
+    expect(after).toMatchObject({ dailyRate: "800.00", mobile: "0918 111 1111", licenseExpiry: null });
+    expect((await P.listEmployees(true)).some((e) => e.id === rec.id)).toBe(true);
+
+    // a past separation date makes the employee inactive
+    await E.saveEmployeeProfile(user, rec.id, employeeProfileSchema.parse({ name: "Mario Reliever", position: "Driver", vehicle: "NIG", active: "on", hireDate: "2026-01-05", dateSeparated: "2026-11-30" }));
+    expect((await P.getEmployee(rec.id))!.active).toBe(false);
+    expect((await E.listEmployeeProfiles({ status: "inactive", q: "mario" })).map((e) => e.id)).toEqual([rec.id]);
+  });
+});

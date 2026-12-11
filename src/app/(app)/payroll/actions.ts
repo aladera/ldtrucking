@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/server/auth";
 import { parseForm, runAction, UserError, type FormState } from "@/lib/server/action";
-import { employeeSchema, loanSchema, payrollRunSchema, payrollItemInputSchema, fieldErrors, formToObject } from "@/lib/validation";
+import { payRatesSchema, loanSchema, payrollRunSchema, payrollItemInputSchema, fieldErrors, formToObject } from "@/lib/validation";
 import * as P from "@/lib/server/payroll";
 import { getSettings, saveSettings } from "@/lib/server/settings";
 import { audit } from "@/lib/server/audit";
@@ -12,13 +12,15 @@ import { DEFAULT_PAYROLL_RATES, type PayrollRates } from "@/lib/payroll";
 
 function refresh() { for (const p of ["/payroll", "/", "/expenses", "/monthly-summary", "/vehicle-summary", "/reports"]) revalidatePath(p, p === "/payroll" ? "layout" : "page"); }
 
-export async function saveEmployeeAction(_: FormState, fd: FormData): Promise<FormState> {
+export async function savePayRatesAction(_: FormState, fd: FormData): Promise<FormState> {
   return runAction(fd, async () => {
     const user = await requirePermission("payroll");
-    const id = String(fd.get("id") ?? "") || null;
-    const row = await P.saveEmployee(user, id, parseForm(employeeSchema, fd));
+    const id = String(fd.get("id") ?? "");
+    if (!id) throw new UserError("Employee not found.");
+    await P.savePayRates(user, id, parseForm(payRatesSchema, fd));
     refresh();
-    return { ok: true, redirectTo: id ? `/payroll/employees/${row.id}?saved=1` : "/payroll/employees?saved=1" };
+    revalidatePath("/employees", "layout");
+    return { ok: true, redirectTo: `/payroll/employees/${id}?saved=1` };
   });
 }
 

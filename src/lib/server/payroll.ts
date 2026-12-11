@@ -11,15 +11,19 @@ import { UserError } from "./action";
 import { getSettings } from "./settings";
 import type { CurrentUser } from "./auth";
 import type { z } from "zod";
-import type { employeeSchema, loanSchema, payrollRunSchema, payrollItemInputSchema } from "@/lib/validation";
+import type { employeeSchema, payRatesSchema, loanSchema, payrollRunSchema, payrollItemInputSchema } from "@/lib/validation";
 
 type Actor = Pick<CurrentUser, "id" | "name">;
 const E = schema.employees, L = schema.employeeLoans, R = schema.payrollRuns, I = schema.payrollItems, D = schema.payrollLoanDeductions;
 const m = (c: Cents | null | undefined) => (c === null || c === undefined ? null : centsToDb(c));
 
 // ================================================================== Employees
-export async function listEmployees(activeOnly = false) {
-  const rows = await db.select().from(E).where(activeOnly ? eq(E.active, true) : undefined).orderBy(desc(E.active), asc(E.name));
+/** Active employees with a pay rate set — the ones that go into pay runs. */
+const payable = and(eq(E.active, true), sql`(${E.dailyRate} > 0 or ${E.tripRate} > 0)`);
+
+/** All employees, or with `payableOnly` just the active ones that have a pay rate (the ones pay runs include). */
+export async function listEmployees(payableOnly = false) {
+  const rows = await db.select().from(E).where(payableOnly ? payable : undefined).orderBy(desc(E.active), asc(E.name));
   return rows.map((e) => ({ ...e, dailyRateC: toCents(e.dailyRate), tripRateC: toCents(e.tripRate), otHourlyRateC: toCentsOrNull(e.otHourlyRate) }));
 }
 export async function getEmployee(id: string) {
@@ -41,6 +45,19 @@ export async function saveEmployee(user: Actor, id: string | null, v: EmployeeIn
     const [row] = await tx.insert(E).values({ ...vals, createdById: user.id, updatedById: user.id }).returning();
     await audit(tx, user, "CREATE", "employee", row.id, `Added employee ${v.name} (${v.position}, ₱${vals.dailyRate}/day)`, undefined, row);
     return row;
+  });
+}
+
+type PayRatesInput = z.infer<typeof payRatesSchema>;
+/** Pay settings only — the employee record itself is edited in the Employees module. */
+export async function savePayRates(user: Actor, id: string, v: PayRatesInput) {
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select().from(E).where(eq(E.id, id));
+    if (!before) throw new UserError("Employee not found.");
+    const vals = { dailyRate: centsToDb(v.dailyRate ?? 0), tripRate: centsToDb(v.tripRate ?? 0), otHourlyRate: m(v.otHourlyRate), isMinimumWageEarner: v.isMinimumWageEarner };
+    const [after] = await tx.update(E).set({ ...vals, updatedById: user.id }).where(eq(E.id, id)).returning();
+    await audit(tx, user, "UPDATE", "employee", id, `Updated pay rates of ${before.name} (₱${vals.dailyRate}/day, ₱${vals.tripRate}/trip)`, before, after);
+    return after;
   });
 }
 
@@ -109,8 +126,8 @@ export async function createRun(user: Actor, v: RunInput) {
   return db.transaction(async (tx) => {
     const overlap = await tx.select().from(R).where(and(lte(R.periodStart, v.periodEnd), gte(R.periodEnd, v.periodStart)));
     if (overlap.length) throw new UserError(`This period overlaps the pay run for ${formatDate(overlap[0].periodStart)} – ${formatDate(overlap[0].periodEnd)}.`);
-    const emps = await tx.select().from(E).where(eq(E.active, true));
-    if (!emps.length) throw new UserError("Add at least one active employee before creating a pay run.");
+    const emps = await tx.select().from(E).where(payable);
+    if (!emps.length) throw new UserError("No active employee has a pay rate yet. Add employees under Employees, then set their rates under Payroll → Pay rates.");
     const [run] = await tx.insert(R).values({ ...v, createdById: user.id, updatedById: user.id }).returning();
     for (const e of emps) {
       await tx.insert(I).values({
@@ -158,7 +175,7 @@ export async function saveRunInputs(user: Actor, runId: string, rows: (ItemInput
 export async function addMissingEmployees(user: Actor, runId: string) {
   return db.transaction(async (tx) => {
     const have = new Set((await tx.select({ e: I.employeeId }).from(I).where(eq(I.runId, runId))).map((x) => x.e));
-    const emps = (await tx.select().from(E).where(eq(E.active, true))).filter((e) => !have.has(e.id));
+    const emps = (await tx.select().from(E).where(payable)).filter((e) => !have.has(e.id));
     for (const e of emps) await tx.insert(I).values({ runId, employeeId: e.id, vehicle: e.vehicle, dailyRate: e.dailyRate, tripRate: e.tripRate, otRate: e.otHourlyRate ?? "0", isMinimumWageEarner: e.isMinimumWageEarner });
     await recalcRun(tx, runId);
     if (emps.length) await audit(tx, user, "UPDATE", "payroll_run", runId, `Added ${emps.length} employee(s) to the pay run`);

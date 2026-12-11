@@ -15,6 +15,13 @@
       "when": 1796633316016,
       "tag": "0001_payroll",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796977306109,
+      "tag": "0002_employee_profile",
+      "breakpoints": true
     }
   ]
 }

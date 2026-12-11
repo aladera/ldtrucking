@@ -60,7 +60,7 @@ export default async function RunPage({ params, searchParams }: { params: Promis
       {saved === "finalized" && <Alert level="success">Pay run finalized. {peso(Number(sp(q, "posted") ?? 0))} was posted to Expenses (salaries, overtime, trip pay and employer contributions, per vehicle).</Alert>}
       {saved === "reopened" && <Alert level="info">Pay run reopened — its posted expenses were removed. Finalize again when done.</Alert>}
       {saved === "grid" && <Alert level="success">Saved and recalculated.</Alert>}
-      {draft && missing > 0 && <Alert level="warning">{missing} active employee(s) are not in this run. <ActionButton action={addMissingEmployeesAction} args={[id]} className="ml-1 font-semibold underline"><UserPlus className="inline h-3.5 w-3.5" /> Add them</ActionButton></Alert>}
+      {draft && missing > 0 && <Alert level="warning">{missing} active employee(s) with a pay rate are not in this run. <ActionButton action={addMissingEmployeesAction} args={[id]} className="ml-1 font-semibold underline"><UserPlus className="inline h-3.5 w-3.5" /> Add them</ActionButton></Alert>}
       {!run.deductContributions && <Alert level="info">Government contributions are not deducted in this run. They are deducted in the run marked “Deduct contributions” — normally the last pay run of the month — based on the whole month&apos;s pay.</Alert>}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

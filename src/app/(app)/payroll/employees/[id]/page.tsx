@@ -9,8 +9,9 @@ import { Card, Alert, Badge, Money } from "@/components/ui";
 import { SimpleForm } from "@/components/SimpleForm";
 import { DeleteButton } from "@/components/client";
 import { AuditTrail } from "@/components/AuditTrail";
-import { saveEmployeeAction, saveLoanAction, deleteLoanAction } from "../../actions";
-import { employeeFields, loanFields } from "../../fields";
+import { savePayRatesAction, saveLoanAction, deleteLoanAction } from "../../actions";
+import { payRateFields, loanFields } from "../../fields";
+import { missingGovIds } from "@/lib/employees";
 
 export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> }) {
   const { id } = await params;
@@ -22,12 +23,20 @@ export default async function EmployeePage({ params, searchParams }: { params: P
   const mine = pay.filter((p) => p.employeeId === id).reverse();
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">{e.name}</h2><Link href="/payroll/employees" className="btn-ghost">All employees</Link></div>
-      {sp(q, "saved") === "1" && <Alert level="success">Employee saved.</Alert>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold">{e.name}</h2>
+          <p className="text-sm text-slate-500">{e.position} · {e.vehicle === "SHARED" ? "Shared / company-wide" : e.vehicle}{!e.active && <> · <Badge>Inactive</Badge></>}</p>
+        </div>
+        <div className="flex gap-2"><Link href={`/employees/${id}`} className="btn-secondary">Employee record</Link><Link href="/payroll/employees" className="btn-ghost">All pay rates</Link></div>
+      </div>
+      {sp(q, "saved") === "1" && <Alert level="success">Pay rates saved.</Alert>}
+      {missingGovIds(e).length > 0 && <Alert level="warning">Missing {missingGovIds(e).join(", ")} — add them in the <Link href={`/employees/${id}`} className="font-medium underline">employee record</Link> before filing remittances.</Alert>}
       {sp(q, "saved") === "loan" && <Alert level="success">Loan / cash advance saved. It will be deducted from the next pay run.</Alert>}
-      <Card title="Details">
-        <SimpleForm action={saveEmployeeAction} hidden={{ id }} fields={employeeFields} submitLabel="Save employee" cancelHref="/payroll/employees"
-          initial={{ ...e, dailyRate: centsInput(toCents(e.dailyRate)), tripRate: centsInput(toCents(e.tripRate) || null), otHourlyRate: centsInput(toCentsOrNull(e.otHourlyRate)) } as never} />
+      <Card title="Pay rates">
+        <SimpleForm action={savePayRatesAction} hidden={{ id }} fields={payRateFields} submitLabel="Save pay rates" cancelHref="/payroll/employees"
+          initial={{ isMinimumWageEarner: e.isMinimumWageEarner, dailyRate: centsInput(toCents(e.dailyRate) || null), tripRate: centsInput(toCents(e.tripRate) || null), otHourlyRate: centsInput(toCentsOrNull(e.otHourlyRate)) }} />
+        <p className="mt-3 text-xs text-slate-500">New rates apply to pay runs created from now on. Draft runs keep the rate they were created with.</p>
       </Card>
       <Card title="Loans & cash advances" bodyClass="">
         {loans.length === 0 ? <p className="p-4 text-sm text-slate-500">None.</p> : (

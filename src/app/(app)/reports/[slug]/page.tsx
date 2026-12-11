@@ -38,7 +38,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
           {["range", "from", "to"].map((k) => qs.get(k) && <input key={k} type="hidden" name={k} value={qs.get(k)!} />)}
           {has("vehicle") && <select name="vehicle" defaultValue={f.vehicle ?? ""} className="input w-auto" aria-label="Vehicle"><option value="">All vehicles</option>{Object.entries(VEHICLE_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
           {has("category") && <select name="categoryId" defaultValue={f.categoryId ?? ""} className="input w-auto" aria-label="Category"><option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
-          {has("status") && <select name="status" defaultValue={f.status ?? ""} className="input w-auto" aria-label="Status"><option value="">All statuses</option>{["Pending", "Partially Collected", "Collected", "Overdue"].map((x) => <option key={x}>{x}</option>)}</select>}
+          {has("status") && <select name="status" defaultValue={f.status ?? ""} className="input w-auto" aria-label="Status"><option value="">All statuses</option>{(def.statusOptions ?? ["Pending", "Partially Collected", "Collected", "Overdue"]).map((x) => <option key={x}>{x}</option>)}</select>}
           {has("year") && <select name="year" defaultValue={f.year ?? (slug === "monthly-summary" ? years[0] : "")} className="input w-auto" aria-label="Year">{slug !== "monthly-summary" && <option value="">All years</option>}{years.map((y) => <option key={y}>{y}</option>)}</select>}
           <input name="q" defaultValue={f.q ?? ""} placeholder="Search…" className="input w-44" aria-label="Search" />
           <button className="btn-primary">Apply</button>
