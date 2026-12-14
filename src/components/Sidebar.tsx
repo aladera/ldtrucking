@@ -5,31 +5,29 @@ import { useState } from "react";
 import clsx from "clsx";
 import { Logo } from "./Logo";
 import {
-  LayoutDashboard, ArrowDownToLine, Receipt, Landmark, PiggyBank, Truck, CalendarRange, FileBarChart,
-  Percent, Calculator, Gauge, Settings, Menu, X, LogOut, Wallet, Users,
+  LayoutDashboard, ArrowDownToLine, Receipt, Landmark, Truck, FileBarChart,
+  Percent, Settings, Menu, X, LogOut, Wallet, Users,
 } from "lucide-react";
 
-const NAV: { href: string; label: string; icon: typeof Users; needs?: string }[] = [
+// 9 menu items (Settings sits at the bottom, next to the user); related pages share one item and switch with tabs (see SectionTabs).
+const NAV: { href: string; label: string; icon: typeof Users; needs?: string; also?: string[] }[] = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/cash-in", label: "Cash In", icon: ArrowDownToLine },
   { href: "/expenses", label: "Expenses", icon: Receipt },
-  { href: "/bank", label: "Bank Cash Flow", icon: Landmark },
-  { href: "/budget", label: "Budget Management", icon: PiggyBank },
-  { href: "/vehicle-summary", label: "Vehicle Summary", icon: Truck },
-  { href: "/monthly-summary", label: "Monthly Summary", icon: CalendarRange },
-  { href: "/reports", label: "Reports", icon: FileBarChart },
-  { href: "/vat", label: "VAT Tracker", icon: Percent },
-  { href: "/accounting-fees", label: "Accounting Fees", icon: Calculator },
-  { href: "/odometer", label: "Odometer Log", icon: Gauge },
+  { href: "/bank", label: "Bank & Budget", icon: Landmark, also: ["/budget"] },
+  { href: "/vehicle-summary", label: "Vehicles", icon: Truck, also: ["/odometer"] },
   { href: "/employees", label: "Employees", icon: Users, needs: "employees" },
   { href: "/payroll", label: "Payroll", icon: Wallet, needs: "payroll" },
-  { href: "/settings", label: "Settings & Users", icon: Settings },
+  { href: "/vat", label: "Taxes & Fees", icon: Percent, also: ["/accounting-fees"] },
+  { href: "/reports", label: "Reports", icon: FileBarChart, also: ["/monthly-summary"] },
 ];
+const SETTINGS = { href: "/settings", label: "Settings & users", icon: Settings };
 
 export function Sidebar({ user, roleLabel, logoutAction, perms }: { user: { name: string; email: string }; roleLabel: string; logoutAction: () => Promise<void>; perms: string[] }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
-  const active = (href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
+  const under = (href: string) => path === href || path.startsWith(href + "/");
+  const active = (n: (typeof NAV)[number]) => (n.href === "/" ? path === "/" : under(n.href) || !!n.also?.some(under));
 
   const nav = (
     <nav className="flex h-full flex-col">
@@ -43,15 +41,22 @@ export function Sidebar({ user, roleLabel, logoutAction, perms }: { user: { name
       <ul className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
         {NAV.filter((n) => !n.needs || perms.includes(n.needs)).map((n) => (
           <li key={n.href}>
-            <Link href={n.href} onClick={() => setOpen(false)} aria-current={active(n.href) ? "page" : undefined}
+            <Link href={n.href} onClick={() => setOpen(false)} aria-current={active(n) ? "page" : undefined}
               className={clsx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition",
-                active(n.href) ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white")}>
+                active(n) ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white")}>
               <n.icon className="h-4 w-4 shrink-0" />{n.label}
             </Link>
           </li>
         ))}
       </ul>
-      <div className="border-t border-white/10 px-4 py-4">
+      <div className="border-t border-white/10 px-3 pt-3">
+        <Link href={SETTINGS.href} onClick={() => setOpen(false)} aria-current={under(SETTINGS.href) ? "page" : undefined}
+          className={clsx("flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition",
+            under(SETTINGS.href) ? "bg-white/10 text-white" : "text-slate-300 hover:bg-white/5 hover:text-white")}>
+          <SETTINGS.icon className="h-4 w-4 shrink-0" />{SETTINGS.label}
+        </Link>
+      </div>
+      <div className="px-4 pb-4 pt-2">
         <p className="truncate text-sm font-medium text-white">{user.name}</p>
         <p className="truncate text-xs text-slate-400">{roleLabel}</p>
         <form action={logoutAction} className="mt-3">
