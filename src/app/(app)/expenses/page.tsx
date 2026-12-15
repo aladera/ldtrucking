@@ -27,7 +27,7 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       <PageHeader title="Expenses" subtitle="Every company expense, by vehicle and category."
         actions={<>
           <Link className="btn-secondary" href={`/reports/expenses?${exportQs}`}><Download className="h-4 w-4" />Report / export</Link>
-          {can(user.role, "finance:write") && <Link className="btn-primary" href="/expenses/new"><Plus className="h-4 w-4" />Add expense</Link>}
+          {can(user.role, "expenses:add") && <Link className="btn-primary" href="/expenses/new"><Plus className="h-4 w-4" />Add expense</Link>}
         </>} />
       {saved && <div className="mb-4"><Alert level="success">{saved === "deleted" ? "Expense deleted." : saved === "updated" ? "Expense updated." : "Expense saved."}</Alert></div>}
 

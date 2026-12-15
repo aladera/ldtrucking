@@ -35,6 +35,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <ul className="space-y-1 text-sm text-slate-600">
           <li><strong>Administrator</strong> — everything, including users, categories, settings, Excel import and demo data.</li>
           <li><strong>Finance / Accounting</strong> — add, edit and delete expenses, collections, bank transactions, budgets, VAT, fees and odometer readings; all reports.</li>
+          <li><strong>Expense Encoder</strong> — add new expenses (with receipts); view collections, bank transactions, budgets, VAT, fees and odometer readings; all financial reports. Cannot edit or delete records, and cannot see payroll or employee records.</li>
           <li><strong>Management / Viewer</strong> — view dashboards, summaries and reports; cannot change financial records.</li>
         </ul>
       </Card>

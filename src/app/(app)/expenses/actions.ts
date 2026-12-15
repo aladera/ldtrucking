@@ -12,8 +12,9 @@ function refresh() {
 
 export async function saveExpenseAction(_: FormState, fd: FormData): Promise<FormState> {
   return runAction(fd, async () => {
-    const user = await requirePermission("finance:write");
     const id = String(fd.get("id") ?? "");
+    // Adding is allowed for Expense Encoders; changing an existing expense needs full finance access.
+    const user = await requirePermission(id ? "finance:write" : "expenses:add");
     const v = parseForm(expenseSchema, fd);
     const row = id ? await updateExpense(user, id, v) : await createExpense(user, v);
     await saveUploads(user, fd, "expense", row.id);

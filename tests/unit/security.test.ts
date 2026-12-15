@@ -17,6 +17,11 @@ describe("role-based access", () => {
     expect(can("FINANCE", "import")).toBe(false);
     expect(can("VIEWER", "view")).toBe(true);
     expect(can("VIEWER", "finance:write")).toBe(false);
+    expect(can("VIEWER", "expenses:add")).toBe(false);
+    // Expense Encoder: may add expenses and view everything financial, nothing more
+    expect(can("ENCODER", "view")).toBe(true);
+    expect(can("ENCODER", "expenses:add")).toBe(true);
+    for (const p of ["finance:write", "payroll", "employees", "import", "admin"] as const) expect(can("ENCODER", p)).toBe(false);
     expect(can(null, "view")).toBe(false);
   });
 
@@ -28,7 +33,7 @@ describe("role-based access", () => {
       const src = readFileSync(f, "utf8");
       const fns = [...src.matchAll(/export async function (\w+)\([^)]*\)[^{]*\{([\s\S]*?)\n\}/g)];
       expect(fns.length, f).toBeGreaterThan(0);
-      for (const [, name, body] of fns) expect(body, `${f} → ${name}`).toMatch(/requirePermission\("(finance:write|admin|import|payroll|employees)"\)/);
+      for (const [, name, body] of fns) expect(body, `${f} → ${name}`).toMatch(/requirePermission\([^)]*"(finance:write|expenses:add|admin|import|payroll|employees)"\)/);
     }
   });
 

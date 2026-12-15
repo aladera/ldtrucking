@@ -17,7 +17,7 @@ const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date());
 
-export const roleEnum = pgEnum("role", ["ADMIN", "FINANCE", "VIEWER"]);
+export const roleEnum = pgEnum("role", ["ADMIN", "FINANCE", "ENCODER", "VIEWER"]);
 export const vehicleEnum = pgEnum("vehicle_code", ["NFS", "NEP", "NIG", "SHARED"]);
 /** Where a record came from. DEMO records are hidden unless "Show demo data" is switched on. */
 export const sourceEnum = pgEnum("record_source", ["MANUAL", "IMPORT", "DEMO"]);

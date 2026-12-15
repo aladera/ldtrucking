@@ -159,7 +159,7 @@ export const odometerSchema = z.object({
 export const userSchema = z.object({
   name: zText(120, "Name"),
   email: z.preprocess(blankToUndef, z.string({ required_error: "Email is required" }).email("Enter a valid email")).transform((v) => v.toLowerCase()),
-  role: z.enum(["ADMIN", "FINANCE", "VIEWER"]),
+  role: z.enum(["ADMIN", "FINANCE", "ENCODER", "VIEWER"]),
   active: zBool(),
   password: z.preprocess(blankToUndef, z.string().min(10, "At least 10 characters").max(200).optional()),
 });

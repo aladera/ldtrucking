@@ -4,7 +4,7 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "ldt_session";
 export const SESSION_HOURS = 10;
 
-export interface SessionPayload { sub: string; role: "ADMIN" | "FINANCE" | "VIEWER"; name: string; email: string }
+export interface SessionPayload { sub: string; role: "ADMIN" | "FINANCE" | "ENCODER" | "VIEWER"; name: string; email: string }
 
 function key() {
   const s = process.env.AUTH_SECRET;

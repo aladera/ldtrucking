@@ -8,7 +8,7 @@ import { ExpenseForm } from "../ExpenseForm";
 export const metadata = { title: "New expense" };
 
 export default async function NewExpensePage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
-  await requirePage("finance:write");
+  await requirePage("expenses:add");
   const [cats, s, q] = await Promise.all([listCategories(), getSettings(), searchParams]);
   return (
     <>
