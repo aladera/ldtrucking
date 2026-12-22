@@ -2,7 +2,7 @@
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { useFormStatus } from "react-dom";
-import { Trash2, Printer } from "lucide-react";
+import { Trash2, Printer, Copy, Check } from "lucide-react";
 import type { FormState } from "@/lib/server/action";
 
 const PRESETS: [string, string][] = [["today", "Today"], ["week", "This Week"], ["month", "This Month"], ["quarter", "This Quarter"], ["ytd", "Year to Date"], ["all", "All Time"], ["custom", "Custom Range"]];
@@ -98,3 +98,17 @@ export function ActionButton({ action, args, children, className = "btn-ghost bt
   );
 }
 function alertInline(msg: string) { console.warn(msg); }
+
+/** Copies a value (amount, employer number…) to the clipboard. */
+export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className="btn-ghost btn-sm" title={`Copy ${value}`}
+      onClick={async () => {
+        try { await navigator.clipboard.writeText(value); } catch { const t = document.createElement("textarea"); t.value = value; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove(); }
+        setDone(true); setTimeout(() => setDone(false), 1500);
+      }}>
+      {done ? <Check className="h-3.5 w-3.5 text-green-600" /> : <Copy className="h-3.5 w-3.5" />}{done ? "Copied" : label}
+    </button>
+  );
+}

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePage } from "@/lib/server/auth";
 import { dashboardData } from "@/lib/server/queries/summary";
-import { resolveRange, formatDate, todayISO } from "@/lib/dates";
+import { resolveRange, formatDate, formatMonth, todayISO } from "@/lib/dates";
 import { sp, type SearchParams } from "@/lib/server/queries/common";
 import { Card, KpiCard, PageHeader, Alert } from "@/components/ui";
 import { DateRangeFilter } from "@/components/client";
@@ -10,6 +10,7 @@ import { centsToNumber, peso } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { listEmployeeProfiles } from "@/lib/server/employees";
 import { expiryAlerts } from "@/lib/employees";
+import { remittanceAlerts } from "@/lib/server/remittance";
 
 export const metadata = { title: "Dashboard" };
 
@@ -17,7 +18,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const user = await requirePage();
   const params = await searchParams;
   const range = resolveRange(sp(params, "range"), sp(params, "from"), sp(params, "to"));
-  const [d, emps] = await Promise.all([dashboardData(range), can(user.role, "employees") ? listEmployeeProfiles({ status: "active" }) : Promise.resolve([])]);
+  const [d, emps, remits] = await Promise.all([
+    dashboardData(range),
+    can(user.role, "employees") ? listEmployeeProfiles({ status: "active" }) : Promise.resolve([]),
+    can(user.role, "payroll") ? remittanceAlerts(todayISO()) : Promise.resolve([]),
+  ]);
+  // Government remittances that are overdue or due within 7 days (payroll users only)
+  for (const x of [...remits].reverse()) d.alerts.unshift({ level: x.state === "overdue" ? "danger" : "warning", text: `${x.agency} contributions for ${formatMonth(x.month)} (${peso(x.total)}) ${x.state === "overdue" ? "were due" : "are due"} on ${formatDate(x.due)} and are not marked paid.`, href: `/payroll/remittances?month=${x.month}#${x.key}` });
   // Licenses and clearances that have lapsed or lapse within 30 days (only for users who can see employee records)
   const docs = expiryAlerts(emps, todayISO());
   const expired = docs.filter((x) => x.state === "expired"), soon = docs.filter((x) => x.state === "soon");

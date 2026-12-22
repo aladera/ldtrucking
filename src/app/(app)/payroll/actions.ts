@@ -3,11 +3,14 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/lib/server/auth";
 import { parseForm, runAction, UserError, type FormState } from "@/lib/server/action";
-import { payRatesSchema, loanSchema, payrollRunSchema, payrollItemInputSchema, fieldErrors, formToObject } from "@/lib/validation";
+import { payRatesSchema, loanSchema, payrollRunSchema, payrollItemInputSchema, fieldErrors, formToObject, remittancePaymentSchema, remittanceSetupSchema } from "@/lib/validation";
 import * as P from "@/lib/server/payroll";
-import { getSettings, saveSettings } from "@/lib/server/settings";
+import * as R from "@/lib/server/remittance";
+import { saveUploads, removeAttachment } from "@/lib/server/attachments";
+import { getSettings, saveSettings, DEFAULT_REMITTANCE_SETUP } from "@/lib/server/settings";
 import { audit } from "@/lib/server/audit";
-import { db } from "@/db";
+import { db, schema } from "@/db";
+import { eq } from "drizzle-orm";
 import { DEFAULT_PAYROLL_RATES, type PayrollRates } from "@/lib/payroll";
 
 function refresh() { for (const p of ["/payroll", "/", "/expenses", "/monthly-summary", "/vehicle-summary", "/reports"]) revalidatePath(p, p === "/payroll" ? "layout" : "page"); }
@@ -133,5 +136,51 @@ export async function saveRatesAction(_: FormState, fd: FormData): Promise<FormS
     await audit(db, user, "SETTINGS", "payroll_rates", null, "Updated payroll contribution / tax rates", before, rates);
     revalidatePath("/payroll", "layout");
     return { ok: true, message: "Rates saved. Draft pay runs use them the next time they are recalculated; finalized runs keep their amounts." };
+  });
+}
+
+// ------------------------------------------------------------ Government remittances
+export async function markRemittancePaidAction(_: FormState, fd: FormData): Promise<FormState> {
+  return runAction(fd, async () => {
+    const user = await requirePermission("payroll");
+    const v = parseForm(remittancePaymentSchema, fd);
+    const row = await R.markRemittancePaid(user, v.agency, v.month, v);
+    await saveUploads(user, fd, "remittance", row.id);
+    revalidatePath("/payroll/remittances"); revalidatePath("/");
+    return { ok: true, redirectTo: `/payroll/remittances?month=${v.month}&saved=paid#${v.agency}` };
+  });
+}
+
+export async function undoRemittancePaidAction(id: string): Promise<FormState> {
+  return runAction(null, async () => {
+    const user = await requirePermission("payroll");
+    await R.undoRemittancePaid(user, id);
+    revalidatePath("/payroll/remittances"); revalidatePath("/");
+    return { ok: true };
+  });
+}
+
+export async function deleteRemittanceDocAction(id: string): Promise<FormState> {
+  return runAction(null, async () => {
+    const user = await requirePermission("payroll");
+    const [a] = await db.select().from(schema.attachments).where(eq(schema.attachments.id, id));
+    if (!a || a.entityType !== "remittance") throw new UserError("Receipt not found.");
+    await removeAttachment(user, id);
+    revalidatePath("/payroll/remittances");
+    return { ok: true };
+  });
+}
+
+export async function saveRemittanceSetupAction(_: FormState, fd: FormData): Promise<FormState> {
+  return runAction(fd, async () => {
+    const user = await requirePermission("payroll");
+    const v = parseForm(remittanceSetupSchema, fd);
+    await R.saveRemittanceSetup(user, {
+      SSS: { employerNo: v.sssEmployerNo, portalUrl: v.sssPortalUrl || DEFAULT_REMITTANCE_SETUP.SSS.portalUrl, dueDay: v.sssDueDay },
+      PHILHEALTH: { employerNo: v.philhealthEmployerNo, portalUrl: v.philhealthPortalUrl || DEFAULT_REMITTANCE_SETUP.PHILHEALTH.portalUrl, dueDay: v.philhealthDueDay },
+      PAGIBIG: { employerNo: v.pagibigEmployerNo, portalUrl: v.pagibigPortalUrl || DEFAULT_REMITTANCE_SETUP.PAGIBIG.portalUrl, dueDay: v.pagibigDueDay },
+    });
+    revalidatePath("/payroll/remittances"); revalidatePath("/");
+    return { ok: true, redirectTo: `/payroll/remittances?month=${String(fd.get("month") ?? "")}&saved=setup` };
   });
 }

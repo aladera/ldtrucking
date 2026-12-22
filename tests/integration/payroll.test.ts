@@ -145,3 +145,34 @@ describe("employees module and pay rates", () => {
     expect((await E.listEmployeeProfiles({ status: "inactive", q: "mario" })).map((e) => e.id)).toEqual([rec.id]);
   });
 });
+
+describe("government remittances", () => {
+  it("shows what to remit per agency, records the payment, and clears the reminder", async () => {
+    const Rm = await import("@/lib/server/remittance");
+    const { saveSettings, DEFAULT_REMITTANCE_SETUP } = await import("@/lib/server/settings");
+    await saveSettings({ remittanceSetup: { ...DEFAULT_REMITTANCE_SETUP, SSS: { ...DEFAULT_REMITTANCE_SETUP.SSS, employerNo: "03-1234567-8", dueDay: 10 } } });
+
+    const rem = await P.remittances("2026-12");
+    let board = await Rm.remittanceBoard("2026-12", "2027-01-12");
+    const sss = board.find((b) => b.key === "SSS")!;
+    expect(sss.total).toBe(rem.totals.sssEe + rem.totals.sssEr + rem.totals.ec);
+    expect(sss.due).toBe("2027-01-10");
+    expect(sss.state).toBe("overdue");
+    expect(board.find((b) => b.key === "PHILHEALTH")!.state).toBe("open"); // no due day set → no reminder
+    expect((await Rm.remittanceAlerts("2027-01-12")).map((a) => `${a.key}:${a.state}`)).toEqual(["SSS:overdue"]);
+
+    const pay = await Rm.markRemittancePaid(user, "SSS", "2026-12", { amount: sss.total, paidOn: "2027-01-11", referenceNo: "PRN-001", notes: null });
+    board = await Rm.remittanceBoard("2026-12", "2027-01-12");
+    expect(board.find((b) => b.key === "SSS")!.state).toBe("paid");
+    expect(await Rm.remittanceAlerts("2027-01-12")).toEqual([]);
+
+    // marking again updates the same record; undo removes it
+    await Rm.markRemittancePaid(user, "SSS", "2026-12", { amount: sss.total, paidOn: "2027-01-11", referenceNo: "PRN-002", notes: null });
+    expect((await db.select().from(schema.remittancePayments)).map((r) => r.referenceNo)).toEqual(["PRN-002"]);
+    await Rm.undoRemittancePaid(user, pay.id);
+    expect(await db.select().from(schema.remittancePayments)).toHaveLength(0);
+
+    const lines = Rm.agencyLines("PAGIBIG", rem.rows);
+    expect(lines.reduce((t, l) => t + l.total, 0)).toBe(rem.totals.hdmfEe + rem.totals.hdmfEr);
+  });
+});

@@ -29,6 +29,13 @@
       "when": 1797317790024,
       "tag": "0003_encoder_role",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797932739115,
+      "tag": "0004_remittance_payments",
+      "breakpoints": true
     }
   ]
 }

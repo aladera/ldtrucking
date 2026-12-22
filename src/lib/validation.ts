@@ -293,3 +293,22 @@ export const payrollItemInputSchema = z.object({
   otherDeductions: zMoneyOpt().transform((v) => v ?? 0),
   remarks: zTextOpt(300),
 });
+
+// Government remittances (Payroll → Contributions & remittances)
+export const remittancePaymentSchema = z.object({
+  agency: z.enum(["SSS", "PHILHEALTH", "PAGIBIG"]),
+  month: z.string().regex(/^\d{4}-\d{2}$/, "Invalid month"),
+  amount: zMoneyPositive("Amount paid"),
+  paidOn: zDate("Date paid"),
+  referenceNo: zTextOpt(60),
+  notes: zTextOpt(500),
+});
+
+const portalUrl = z.preprocess(blankToUndef, z.string().max(300).regex(/^https:\/\/[^\s"'<>]+$/i, "Enter a full https:// link").optional()).transform((v) => v ?? "");
+const dueDay = z.preprocess(blankToUndef, z.coerce.number().int("Whole day only").min(1, "1–31").max(31, "1–31").optional()).transform((v) => v ?? null);
+const employerNo = z.preprocess(blankToUndef, z.string().trim().max(30).optional()).transform((v) => v ?? "");
+export const remittanceSetupSchema = z.object({
+  sssEmployerNo: employerNo, sssPortalUrl: portalUrl, sssDueDay: dueDay,
+  philhealthEmployerNo: employerNo, philhealthPortalUrl: portalUrl, philhealthDueDay: dueDay,
+  pagibigEmployerNo: employerNo, pagibigPortalUrl: portalUrl, pagibigDueDay: dueDay,
+});

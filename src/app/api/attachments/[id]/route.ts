@@ -13,6 +13,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!a) return NextResponse.json({ error: "Not found" }, { status: 404 });
   // Employee documents (IDs, licenses, clearances) are limited to users who can see employee records.
   if (a.entityType === "employee" && !can(user.role, "employees")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  // Remittance receipts belong to payroll.
+  if (a.entityType === "remittance" && !can(user.role, "payroll")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const buf = await readStoredFile(a.storageKey);
   return new NextResponse(new Uint8Array(buf), {
     headers: {

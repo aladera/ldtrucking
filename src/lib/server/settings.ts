@@ -21,7 +21,17 @@ export interface AppSettings {
   paymentMethods: string[];
   /** Government contribution & withholding tax tables used by Payroll */
   payrollRates: PayrollRates;
+  /** Employer numbers, portal links and due days for SSS / PhilHealth / Pag-IBIG remittances */
+  remittanceSetup: RemittanceSetup;
 }
+
+export interface AgencySetup { employerNo: string; portalUrl: string; /** day of the following month; null = not set */ dueDay: number | null }
+export interface RemittanceSetup { SSS: AgencySetup; PHILHEALTH: AgencySetup; PAGIBIG: AgencySetup }
+export const DEFAULT_REMITTANCE_SETUP: RemittanceSetup = {
+  SSS: { employerNo: "", portalUrl: "https://www.sss.gov.ph/", dueDay: null },
+  PHILHEALTH: { employerNo: "", portalUrl: "https://eprs01.philhealth.gov.ph/", dueDay: null },
+  PAGIBIG: { employerNo: "", portalUrl: "https://www.pagibigfundservices.com/", dueDay: null },
+};
 
 export const DEFAULT_SETTINGS: AppSettings = {
   companyName: "LD Trucking Services",
@@ -35,6 +45,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultClient: "",
   paymentMethods: ["Cash", "Check", "Bank Transfer", "GCash", "Fleet Card", "Credit Card", "Other"],
   payrollRates: DEFAULT_PAYROLL_RATES,
+  remittanceSetup: DEFAULT_REMITTANCE_SETUP,
 };
 
 export async function getSettings(): Promise<AppSettings> {

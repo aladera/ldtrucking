@@ -172,6 +172,21 @@ export const vatPayments = pgTable("vat_payments", {
   ...tracking(),
 }, (t) => [uniqueIndex("vat_unique").on(t.year, t.quarter, t.source)]);
 
+// Payment record for a month's SSS / PhilHealth / Pag-IBIG remittance (Payroll → Contributions & remittances).
+export const remittancePayments = pgTable("remittance_payments", {
+  id: id(),
+  agency: varchar("agency", { length: 12 }).notNull(), // SSS | PHILHEALTH | PAGIBIG
+  month: varchar("month", { length: 7 }).notNull(), // YYYY-MM of the pay dates covered
+  amount: money("amount").notNull(),
+  paidOn: date("paid_on").notNull(),
+  referenceNo: varchar("reference_no", { length: 60 }),
+  notes: text("notes"),
+  createdById: varchar("created_by_id", { length: 32 }),
+  updatedById: varchar("updated_by_id", { length: 32 }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [uniqueIndex("remittance_agency_month").on(t.agency, t.month)]);
+
 export const accountingFees = pgTable("accounting_fees", {
   id: id(),
   year: integer("year").notNull(),
