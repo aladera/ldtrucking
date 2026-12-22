@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -10,14 +11,15 @@ import { can, type Permission, type Role } from "@/lib/permissions";
 export interface CurrentUser { id: string; name: string; email: string; role: Role }
 
 /** The signed-in user, re-checked against the database (deactivated users lose access immediately). */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+/** Signed-in user, looked up once per request (layout, page and actions share it). */
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<CurrentUser | null> {
   const jar = await cookies();
   const s = await verifySession(jar.get(SESSION_COOKIE)?.value);
   if (!s) return null;
   const u = await db.query.users.findFirst({ where: eq(schema.users.id, s.sub) });
   if (!u || !u.active) return null;
   return { id: u.id, name: u.name, email: u.email, role: u.role };
-}
+});
 
 /** For pages: redirect to login (or show forbidden) when not allowed. */
 export async function requirePage(p: Permission = "view"): Promise<CurrentUser> {

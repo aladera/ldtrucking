@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { db, schema } from "@/db";
 import { eq, sql } from "drizzle-orm";
 import { DEFAULT_PAYROLL_RATES, type PayrollRates } from "@/lib/payroll";
@@ -48,12 +49,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   remittanceSetup: DEFAULT_REMITTANCE_SETUP,
 };
 
-export async function getSettings(): Promise<AppSettings> {
+/** Read once per request (React cache): many queries consult the settings, e.g. the data view filter. */
+export const getSettings = cache(async function getSettings(): Promise<AppSettings> {
   const rows = await db.select().from(schema.settings);
   const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
   for (const r of rows) if (r.key in DEFAULT_SETTINGS) out[r.key] = r.value;
   return out as unknown as AppSettings;
-}
+});
 
 export async function saveSettings(patch: Partial<AppSettings>, tx: Pick<typeof db, "insert" | "delete"> = db) {
   for (const [key, value] of Object.entries(patch)) {
