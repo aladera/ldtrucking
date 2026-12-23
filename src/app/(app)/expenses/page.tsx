@@ -3,6 +3,7 @@ import { Plus, Paperclip, AlertTriangle, Download } from "lucide-react";
 import { requirePage } from "@/lib/server/auth";
 import { can } from "@/lib/permissions";
 import { listExpenses, listCategories } from "@/lib/server/queries/expenses";
+import { kmPerLiterByExpense } from "@/lib/server/queries/vehicles";
 import { sp, VEHICLE_LABELS, type SearchParams } from "@/lib/server/queries/common";
 import { formatDate } from "@/lib/dates";
 import { Card, PageHeader, Money, SortHeader, Pagination, EmptyState, Alert, Badge, SourceBadge, withParams } from "@/components/ui";
@@ -15,9 +16,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const params = await searchParams;
   const f = {
     q: sp(params, "q"), vehicle: sp(params, "vehicle"), categoryId: sp(params, "categoryId"), from: sp(params, "from"), to: sp(params, "to"),
-    min: sp(params, "min"), max: sp(params, "max"), sort: sp(params, "sort"), dir: sp(params, "dir"), page: sp(params, "page"), unusual: sp(params, "unusual"),
+    min: sp(params, "min"), max: sp(params, "max"), sort: sp(params, "sort"), dir: sp(params, "dir"), page: sp(params, "page"), unusual: sp(params, "unusual"), fuelNoOdo: sp(params, "fuelNoOdo"),
   };
-  const [data, cats] = await Promise.all([listExpenses(f), listCategories()]);
+  const [data, cats, kml] = await Promise.all([listExpenses(f), listCategories(), kmPerLiterByExpense()]);
+  const fuelId = cats.find((c) => c.name === "Fuel")?.id;
   const saved = sp(params, "saved");
   const filtered = Object.entries(f).some(([k, v]) => v && !["sort", "dir", "page"].includes(k));
   const exportQs = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && !["page", "sort", "dir"].includes(k)) as [string, string][]).toString();
@@ -46,7 +48,8 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
         <input name="min" defaultValue={f.min} placeholder="Min ₱" inputMode="decimal" className="input" aria-label="Minimum amount" />
         <input name="max" defaultValue={f.max} placeholder="Max ₱" inputMode="decimal" className="input" aria-label="Maximum amount" />
         <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="unusual" value="1" defaultChecked={f.unusual === "1"} className="h-4 w-4 rounded" />Unusually high only</label>
-        <div className="flex gap-2 lg:col-span-3 lg:justify-end">
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="fuelNoOdo" value="1" defaultChecked={f.fuelNoOdo === "1"} className="h-4 w-4 rounded" />Fuel without odometer only</label>
+        <div className="flex gap-2 lg:col-span-2 lg:justify-end">
           <button className="btn-primary">Apply filters</button>
           {filtered && <Link href="/expenses" className="btn-ghost">Clear</Link>}
         </div>
@@ -68,6 +71,9 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                 <SortHeader label="Description" field="description" base="/expenses" params={params} defaultDir="asc" />
                 <SortHeader label="Vehicle" field="vehicle" base="/expenses" params={params} defaultDir="asc" />
                 <SortHeader label="Category" field="category" base="/expenses" params={params} defaultDir="asc" />
+                <th className="text-right">Odometer</th>
+                <th className="hidden text-right md:table-cell">Liters</th>
+                <th className="hidden text-right md:table-cell">km/L</th>
                 <SortHeader label="Amount" field="amount" base="/expenses" params={params} className="text-right" />
                 <th className="hidden md:table-cell">Ref / Payment</th>
                 <th></th>
@@ -82,6 +88,10 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
                     </td>
                     <td className="whitespace-nowrap">{r.vehicle === "SHARED" ? <Badge>Shared</Badge> : <Badge color="blue">{r.vehicle}</Badge>}</td>
                     <td className="whitespace-nowrap">{r.categoryName}</td>
+                    <td className="num">{r.odometer !== null ? r.odometer.toLocaleString()
+                      : r.categoryId === fuelId && r.vehicle !== "SHARED" && r.source !== "IMPORT" ? <Link href={`/expenses/${r.id}`} className="text-xs font-semibold text-amber-700 hover:underline" title="Fuel expense saved without an odometer reading">Missing</Link> : "—"}</td>
+                    <td className="num hidden md:table-cell">{r.liters !== null ? r.liters.toFixed(1) : "—"}</td>
+                    <td className="num hidden md:table-cell">{kml.has(r.id) ? kml.get(r.id)!.toFixed(2) : "—"}</td>
                     <td className="num">
                       <span className="inline-flex items-center gap-1">
                         {r.unusual && <AlertTriangle className="h-3.5 w-3.5 text-amber-500" aria-label="Unusually high" />}

@@ -6,7 +6,7 @@ import clsx from "clsx";
 
 export const SECTIONS = {
   bank: [{ href: "/bank", label: "Bank cash flow" }, { href: "/budget", label: "Budget" }],
-  vehicles: [{ href: "/vehicle-summary", label: "Vehicle summary" }, { href: "/odometer", label: "Odometer log" }],
+  vehicles: [{ href: "/vehicles", label: "Overview" }, { href: "/odometer", label: "Odometer log" }, { href: "/vehicle-summary", label: "Expense summary" }],
   taxes: [{ href: "/vat", label: "VAT" }, { href: "/accounting-fees", label: "Accounting fees" }],
   reports: [{ href: "/reports", label: "Reports" }, { href: "/monthly-summary", label: "Monthly summary" }],
 } as const;

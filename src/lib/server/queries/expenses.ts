@@ -12,11 +12,13 @@ const c = schema.expenseCategories;
 export interface ExpenseFilters {
   q?: string; vehicle?: string; categoryId?: string; from?: string; to?: string;
   min?: string; max?: string; sort?: string; dir?: string; page?: string; unusual?: string; source?: string;
+  /** "1" = Fuel expenses of a truck saved without an odometer reading */
+  fuelNoOdo?: string;
 }
 
 export interface ExpenseRow {
   id: string; date: string; description: string; vehicle: string; categoryId: string; categoryName: string;
-  originalCategory: string | null; amount: Cents; odometer: number | null; paymentMethod: string | null;
+  originalCategory: string | null; amount: Cents; odometer: number | null; liters: number | null; paymentMethod: string | null;
   referenceNo: string | null; remarks: string | null; source: string; unusual: boolean; attachments: number;
 }
 
@@ -34,6 +36,7 @@ export async function expenseWhere(f: ExpenseFilters): Promise<SQL> {
   if (min !== null) conds.push(gte(e.amount, String(min / 100)));
   if (max !== null) conds.push(lte(e.amount, String(max / 100)));
   if (f.source && ["MANUAL", "IMPORT"].includes(f.source)) conds.push(eq(e.source, f.source as never));
+  if (f.fuelNoOdo === "1") conds.push(sql`${e.odometer} is null and ${e.vehicle} <> 'SHARED' and ${e.source} <> 'IMPORT' and ${e.categoryId} in (select id from expense_categories where name = 'Fuel')`);
   return and(...conds)!;
 }
 
@@ -62,7 +65,7 @@ export async function listExpenses(f: ExpenseFilters, pageSize = 25): Promise<Pa
     .from(e).innerJoin(c, eq(e.categoryId, c.id)).where(finalWhere);
   const rows = await db.select({
     id: e.id, date: e.date, description: e.description, vehicle: e.vehicle, categoryId: e.categoryId, categoryName: c.name,
-    originalCategory: e.originalCategory, amount: e.amount, odometer: e.odometer, paymentMethod: e.paymentMethod,
+    originalCategory: e.originalCategory, amount: e.amount, odometer: e.odometer, liters: e.liters, paymentMethod: e.paymentMethod,
     referenceNo: e.referenceNo, remarks: e.remarks, source: e.source,
     attachments: sql<number>`(select count(*)::int from ${schema.attachments} a where a.entity_type = 'expense' and a.entity_id = ${e.id})`,
   }).from(e).innerJoin(c, eq(e.categoryId, c.id)).where(finalWhere).orderBy(order, desc(e.createdAt)).limit(pageSize).offset(offset);
@@ -71,7 +74,7 @@ export async function listExpenses(f: ExpenseFilters, pageSize = 25): Promise<Pa
     rows: rows.map((r) => {
       const amount = toCents(r.amount);
       const t = thresholds.get(r.categoryId);
-      return { ...r, amount, unusual: t !== undefined && amount > t };
+      return { ...r, amount, liters: r.liters === null ? null : Number(r.liters), unusual: t !== undefined && amount > t };
     }),
     total: agg.n, page, pageSize, pages: Math.max(1, Math.ceil(agg.n / pageSize)), totalAmount: toCents(agg.total), thresholds,
   };

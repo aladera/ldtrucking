@@ -7,7 +7,7 @@ import { createExpense, updateExpense, deleteExpense } from "@/lib/server/servic
 import { saveUploads, removeAttachment, purgeFiles } from "@/lib/server/attachments";
 
 function refresh() {
-  for (const p of ["/", "/expenses", "/monthly-summary", "/vehicle-summary", "/reports", "/odometer"]) revalidatePath(p);
+  for (const p of ["/", "/expenses", "/monthly-summary", "/vehicle-summary", "/reports", "/odometer", "/vehicles"]) revalidatePath(p, "layout");
 }
 
 export async function saveExpenseAction(_: FormState, fd: FormData): Promise<FormState> {

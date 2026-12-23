@@ -13,6 +13,8 @@ export interface AppSettings {
   unusualMultiplier: number;
   /** Odometer jump (km) above which a reading is flagged */
   odometerLargeJumpKm: number;
+  /** Vehicles page flags a truck when its km/L falls this many percent below its previous 3 months */
+  fuelEfficiencyDropPct: number;
   /** Days before a VAT due date to start reminding */
   vatReminderDays: number;
   /** Budget beginning balance (centavos) and its date */
@@ -40,6 +42,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   collectionTermDays: 45,
   unusualMultiplier: 2.5,
   odometerLargeJumpKm: 3000,
+  fuelEfficiencyDropPct: 10,
   vatReminderDays: 30,
   budgetBeginningBalance: 0,
   budgetBeginningDate: null,

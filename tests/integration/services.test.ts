@@ -38,7 +38,7 @@ afterAll(async () => { await pool.end(); });
 
 describe("expenses CRUD → summaries update", () => {
   it("creates, edits and deletes an expense with audit trail; dashboard & summaries follow", async () => {
-    const a = await svc.createExpense(user, expense({}));
+    const a = await svc.createExpense(user, expense({ odometer: "40000", liters: "40" }));
     await svc.createExpense(user, expense({ vehicle: "NEP", description: "Brake pads – NEP", categoryId: cats["Maintenance & Repairs"], amount: "8000" }));
     const range = resolveRange("custom", "2026-03-01", "2026-03-31");
     let d = await dashboardData(range);
@@ -64,7 +64,7 @@ describe("expenses CRUD → summaries update", () => {
   });
 
   it("feeds the odometer log from fuel expenses and keeps it in sync", async () => {
-    const e = await svc.createExpense(user, expense({ odometer: "50000", date: "2026-03-10" }));
+    const e = await svc.createExpense(user, expense({ odometer: "50000", liters: "45.5", date: "2026-03-10" }));
     let [o] = await db.select().from(schema.odometerReadings).where(eq(schema.odometerReadings.importRef, `exp:${e.id}`));
     expect(o.reading).toBe(50000);
     await svc.updateExpense(user, e.id, expense({ odometer: "50100", date: "2026-03-10" }));
@@ -72,6 +72,20 @@ describe("expenses CRUD → summaries update", () => {
     expect(o.reading).toBe(50100);
     await svc.deleteExpense(user, e.id);
     expect(await db.select().from(schema.odometerReadings).where(eq(schema.odometerReadings.importRef, `exp:${e.id}`))).toHaveLength(0);
+  });
+
+  it("asks for fuel details on new fuel expenses and for confirmation of a lower reading", async () => {
+    await expect(svc.createExpense(user, expense({ date: "2026-05-01" }))).rejects.toMatchObject({ fields: { odometer: expect.any(String), liters: expect.any(String) } });
+    const first = await svc.createExpense(user, expense({ date: "2026-05-02", odometer: "60000", liters: "50" }));
+    const err = await svc.createExpense(user, expense({ date: "2026-05-03", odometer: "59000", liters: "40" })).catch((e) => e);
+    expect(err.fields.odometer).toMatch(/Lower than the previous reading \(60,000 km/);
+    const ok = await svc.createExpense(user, expense({ date: "2026-05-03", odometer: "59000", liters: "40", confirmOdometer: "on" }));
+    expect(ok.liters).toBe("40.00");
+    // editing the first one keeps working: its own reading is not "previous" to itself, and old records need no liters
+    await svc.updateExpense(user, first.id, expense({ date: "2026-05-02", odometer: "60010" }));
+    // shared / non-fuel expenses never ask
+    await svc.createExpense(user, expense({ date: "2026-05-04", vehicle: "SHARED" }));
+    for (const r of [first, ok]) await svc.deleteExpense(user, r.id);
   });
 
   it("filters, sorts, paginates and totals the expense list", async () => {

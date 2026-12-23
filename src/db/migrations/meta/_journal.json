@@ -36,6 +36,13 @@
       "when": 1797932739115,
       "tag": "0004_remittance_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798001797250,
+      "tag": "0005_fuel_liters",
+      "breakpoints": true
     }
   ]
 }

@@ -65,6 +65,8 @@ export const expenses = pgTable("expenses", {
   originalCategory: varchar("original_category", { length: 120 }),
   amount: money("amount").notNull(),
   odometer: integer("odometer"),
+  /** Liters bought (Fuel expenses) — with the odometer this gives km/L in Vehicles */
+  liters: numeric("liters", { precision: 10, scale: 2 }),
   paymentMethod: varchar("payment_method", { length: 60 }),
   referenceNo: varchar("reference_no", { length: 80 }),
   remarks: text("remarks"),

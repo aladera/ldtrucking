@@ -5,7 +5,7 @@ import { parseForm, runAction, type FormState } from "@/lib/server/action";
 import { vatSchema, feeSchema, odometerSchema } from "@/lib/validation";
 import { createVat, updateVat, deleteVat, createFee, updateFee, deleteFee, createOdometer, updateOdometer, deleteOdometer } from "@/lib/server/services";
 
-const refresh = (p: string) => { revalidatePath("/"); revalidatePath(p); revalidatePath("/reports"); };
+const refresh = (p: string) => { revalidatePath("/"); revalidatePath(p); revalidatePath("/reports"); if (p === "/odometer") revalidatePath("/vehicles", "layout"); };
 
 export async function saveVatAction(_: FormState, fd: FormData): Promise<FormState> {
   return runAction(fd, async () => {

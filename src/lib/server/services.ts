@@ -1,12 +1,12 @@
 // Write operations (business rules + audit trail). Server actions and the importer
 // call these; every change runs in a transaction together with its audit entry.
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, lte, sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { db, schema, type Tx } from "@/db";
 import { centsToDb, type Cents } from "@/lib/money";
 import { defaultExpectedCollectionDate } from "@/lib/finance";
 import { audit, changedFields } from "./audit";
-import { UserError } from "./action";
+import { UserError, FieldError } from "./action";
 import { getSettings } from "./settings";
 import type { CurrentUser } from "./auth";
 import type { z } from "zod";
@@ -63,7 +63,7 @@ async function deleteAttachmentsFor(tx: Tx, entityType: string, entityId: string
 
 // ------------------------------------------------------------------ Expenses
 type ExpenseInput = z.infer<typeof expenseSchema>;
-const expenseValues = (v: ExpenseInput) => ({ ...v, amount: centsToDb(v.amount) });
+const expenseValues = ({ confirmOdometer: _c, ...v }: ExpenseInput) => ({ ...v, amount: centsToDb(v.amount), liters: v.liters === null ? null : v.liters.toFixed(2) });
 
 /** An odometer reading entered on a fuel expense feeds the Odometer Log automatically. */
 async function syncExpenseOdometer(tx: Tx, expenseId: string, v: { vehicle: string; date: string; odometer: number | null }, source: "MANUAL" | "IMPORT" | "DEMO") {
@@ -75,10 +75,38 @@ async function syncExpenseOdometer(tx: Tx, expenseId: string, v: { vehicle: stri
     return;
   }
   if (existing) await tx.update(od).set({ vehicle: v.vehicle as never, date: v.date, reading: v.odometer }).where(eq(od.id, existing.id));
-  else await tx.insert(od).values({ vehicle: v.vehicle as never, date: v.date, reading: v.odometer, importRef: ref, notes: "From expense entry", source });
+  else await tx.insert(od).values({ vehicle: v.vehicle as never, date: v.date, reading: v.odometer, importRef: ref, notes: "From fuel expense", source });
+}
+
+/** Highest odometer reading of a truck on or before a date, leaving out the one this expense created. */
+export async function previousReading(vehicle: string, date: string, expenseId?: string) {
+  const od = schema.odometerReadings;
+  const [r] = await db.select({ reading: od.reading, date: od.date }).from(od)
+    .where(and(eq(od.vehicle, vehicle as never), lte(od.date, date), sql`${od.reading} is not null`, expenseId ? sql`coalesce(${od.importRef}, '') <> ${`exp:${expenseId}`}` : sql`true`))
+    .orderBy(desc(od.reading)).limit(1);
+  return r ? { reading: r.reading as number, date: r.date } : null;
+}
+
+/**
+ * Fuel bought for a truck needs the odometer reading and liters (new expenses), and a reading lower
+ * than the previous one must be confirmed — the same checks the Vehicles page relies on.
+ */
+async function checkFuelDetails(v: ExpenseInput, expenseId?: string) {
+  if (v.vehicle === "SHARED") return;
+  const [cat] = await db.select({ name: schema.expenseCategories.name }).from(schema.expenseCategories).where(eq(schema.expenseCategories.id, v.categoryId));
+  if (cat?.name !== "Fuel") return;
+  const errs: Record<string, string> = {};
+  if (!expenseId && v.odometer === null) errs.odometer = "Enter the odometer reading for this fuel-up";
+  if (!expenseId && v.liters === null) errs.liters = "Enter the liters bought";
+  if (v.odometer !== null && !v.confirmOdometer) {
+    const prev = await previousReading(v.vehicle, v.date, expenseId);
+    if (prev && v.odometer < prev.reading) errs.odometer = `Lower than the previous reading (${prev.reading.toLocaleString()} km on ${formatDate(prev.date)}). Check the number, or tick “Reading is correct” below.`;
+  }
+  if (Object.keys(errs).length) throw new FieldError(errs, errs.odometer?.startsWith("Lower") ? "The odometer reading looks lower than before." : "Please add the fuel details.");
 }
 
 export async function createExpense(user: Actor, v: ExpenseInput, source: "MANUAL" | "DEMO" = "MANUAL") {
+  if (source === "MANUAL") await checkFuelDetails(v);
   return db.transaction(async (tx) => {
     const row = await insertAudited(user, tx, schema.expenses, "expense", { ...expenseValues(v), source }, `Added expense ${peso(v.amount)} — ${v.description} (${formatDate(v.date)})`);
     await syncExpenseOdometer(tx, row.id, v, source);
@@ -86,6 +114,7 @@ export async function createExpense(user: Actor, v: ExpenseInput, source: "MANUA
   });
 }
 export async function updateExpense(user: Actor, id: string, v: ExpenseInput) {
+  await checkFuelDetails(v, id);
   return db.transaction(async (tx) => {
     const row = await updateAudited(user, tx, schema.expenses, "expense", id, expenseValues(v), `Updated expense ${v.description}`);
     await syncExpenseOdometer(tx, id, v, row.source as "MANUAL");

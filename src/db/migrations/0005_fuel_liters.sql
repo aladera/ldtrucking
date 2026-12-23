@@ -1,0 +1,1 @@
+ALTER TABLE "expenses" ADD COLUMN "liters" numeric(10, 2);

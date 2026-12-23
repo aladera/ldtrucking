@@ -15,7 +15,7 @@ const NAV: { href: string; label: string; icon: typeof Users; needs?: string; al
   { href: "/cash-in", label: "Cash In", icon: ArrowDownToLine },
   { href: "/expenses", label: "Expenses", icon: Receipt },
   { href: "/bank", label: "Bank & Budget", icon: Landmark, also: ["/budget"] },
-  { href: "/vehicle-summary", label: "Vehicles", icon: Truck, also: ["/odometer"] },
+  { href: "/vehicles", label: "Vehicles", icon: Truck, also: ["/odometer", "/vehicle-summary"] },
   { href: "/employees", label: "Employees", icon: Users, needs: "employees" },
   { href: "/payroll", label: "Payroll", icon: Wallet, needs: "payroll" },
   { href: "/vat", label: "Taxes & Fees", icon: Percent, also: ["/accounting-fees"] },

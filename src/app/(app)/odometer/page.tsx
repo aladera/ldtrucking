@@ -44,7 +44,7 @@ export default async function OdometerPage({ searchParams }: { searchParams: Pro
       </div>
 
       {editable && (
-        <details className="card mb-6 p-4">
+        <details id="add" open={sp(params, "add") === "1"} className="card mb-6 scroll-mt-20 p-4">
           <summary className="cursor-pointer text-sm font-semibold text-brand-700">+ Add odometer reading</summary>
           <div className="mt-4"><SimpleForm action={saveOdometerAction} fields={odometerFields} initial={{ date: todayISO() }} submitLabel="Add reading" /></div>
         </details>

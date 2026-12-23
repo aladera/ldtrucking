@@ -40,6 +40,9 @@ export const expenseSchema = z.object({
   originalCategory: zTextOpt(120),
   amount: zMoneyPositive("Amount"),
   odometer: zIntOpt(0, 5_000_000),
+  liters: z.preprocess(blankToUndef, z.coerce.number({ invalid_type_error: "Enter liters as a number" }).positive("Must be more than 0").max(10_000, "Too large").optional()).transform((v) => (v === undefined ? null : Math.round(v * 100) / 100)),
+  /** Ticked when the person confirms an odometer reading lower than the previous one */
+  confirmOdometer: zBool(),
   paymentMethod: zTextOpt(60),
   referenceNo: zTextOpt(80),
   remarks: zTextOpt(2000),

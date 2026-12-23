@@ -15,6 +15,10 @@ export type FormState = {
 } | undefined;
 
 export class UserError extends Error {}
+/** A check that belongs to particular fields (shown next to them, like validation errors). */
+export class FieldError extends Error {
+  constructor(public fields: Record<string, string>, message = "Please check the highlighted fields.") { super(message); }
+}
 
 export function parseForm<S extends ZodTypeAny>(schema: S, fd: FormData): z.infer<S> {
   return schema.parse(formToObject(fd));
@@ -27,6 +31,7 @@ export async function runAction(fd: FormData | null, fn: () => Promise<FormState
     return await fn();
   } catch (e) {
     if (e instanceof ZodError) return { error: "Please correct the highlighted fields.", fieldErrors: fieldErrors(e), values };
+    if (e instanceof FieldError) return { error: e.message, fieldErrors: e.fields, values };
     if (e instanceof AuthError || e instanceof UserError) return { error: e.message, values };
     // Next.js redirect()/notFound() must propagate
     if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_")) throw e;
