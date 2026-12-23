@@ -146,6 +146,28 @@ describe("employees module and pay rates", () => {
   });
 });
 
+describe("pay rate on the employee form", () => {
+  it("saves pay with the record on add and edit; leaving pay out keeps the existing rate", async () => {
+    const E = await import("@/lib/server/employees");
+    const { employeeProfileSchema, employeePaySchema } = await import("@/lib/validation");
+    const prof = { name: "Pedro Helper", position: "Helper", vehicle: "NEP", active: "on" };
+    const rec = await E.saveEmployeeProfile(user, null, employeeProfileSchema.parse(prof), employeePaySchema.parse({ dailyRate: "650", tripRate: "", otHourlyRate: "" }));
+    expect(rec).toMatchObject({ dailyRate: "650.00", tripRate: "0.00", otHourlyRate: null, isMinimumWageEarner: false });
+    expect((await P.listEmployees(true)).some((e) => e.id === rec.id)).toBe(true);
+
+    await E.saveEmployeeProfile(user, rec.id, employeeProfileSchema.parse(prof), employeePaySchema.parse({ dailyRate: "700", tripRate: "300", otHourlyRate: "100", isMinimumWageEarner: "on" }));
+    expect(await P.getEmployee(rec.id)).toMatchObject({ dailyRate: "700.00", tripRate: "300.00", otHourlyRate: "100.00", isMinimumWageEarner: true });
+
+    // a save without the Pay section (user without payroll access) leaves pay alone
+    await E.saveEmployeeProfile(user, rec.id, employeeProfileSchema.parse({ ...prof, mobile: "0917 222 2222" }));
+    expect(await P.getEmployee(rec.id)).toMatchObject({ dailyRate: "700.00", tripRate: "300.00", mobile: "0917 222 2222" });
+
+    // blank pay is allowed: the employee is simply not on payroll yet
+    const none = await E.saveEmployeeProfile(user, null, employeeProfileSchema.parse({ ...prof, name: "New Hire" }), employeePaySchema.parse({ dailyRate: "", tripRate: "" }));
+    expect(none.dailyRate).toBe("0.00");
+  });
+});
+
 describe("government remittances", () => {
   it("shows what to remit per agency, records the payment, and clears the reminder", async () => {
     const Rm = await import("@/lib/server/remittance");

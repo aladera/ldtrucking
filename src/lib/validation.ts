@@ -196,7 +196,7 @@ export function fieldErrors(err: z.ZodError): Record<string, string> {
 }
 
 // ------------------------------------------------------------------ Payroll
-// Employee record (Employees module). Pay rates live in Payroll (payRatesSchema).
+// Employee record (Employees module). Pay fields on the same form are parsed with employeePaySchema.
 export const employeeProfileSchema = z.object({
   employeeNo: zTextOpt(30),
   name: zText(160, "Name"),
@@ -240,6 +240,14 @@ export const payRatesSchema = z.object({
   otHourlyRate: zMoneyOpt(),
   isMinimumWageEarner: zBool(),
 }).refine((v) => (v.dailyRate ?? 0) > 0 || (v.tripRate ?? 0) > 0, { path: ["dailyRate"], message: "Enter a daily rate or a trip rate" });
+
+/** Pay section of the employee form: everything optional (blank = not yet on payroll). */
+export const employeePaySchema = z.object({
+  dailyRate: zMoneyOpt(),
+  tripRate: zMoneyOpt(),
+  otHourlyRate: zMoneyOpt(),
+  isMinimumWageEarner: zBool(),
+});
 
 /** Profile + pay rates in one go (used by imports and tests). */
 export const employeeSchema = z.object({

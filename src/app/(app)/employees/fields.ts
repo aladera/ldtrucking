@@ -47,3 +47,19 @@ export const profileFields: FieldSpec[] = [
   { name: "_h6", label: "Notes", type: "heading" },
   { name: "remarks", label: "Remarks", type: "textarea", max: 1000, span: 3 },
 ];
+
+/** Pay settings — shown only to users who may see payroll (Admin, Finance). */
+export const payFields: FieldSpec[] = [
+  { name: "_hpay", label: "Pay", type: "heading", hint: "Visible to Admin and Finance only. Leave blank if not yet on payroll. New rates apply to pay runs created from now on." },
+  { name: "dailyRate", label: "Daily rate", type: "money", hint: "Basic pay per day worked" },
+  { name: "tripRate", label: "Rate per trip / double trip", type: "money", hint: "Leave blank if not paid per trip" },
+  { name: "otHourlyRate", label: "Fixed OT rate per hour (optional)", type: "money", hint: "Blank = daily rate ÷ 8 × 125%" },
+  { name: "isMinimumWageEarner", label: "Minimum wage earner (exempt from withholding tax)", type: "checkbox", span: 3 },
+];
+
+/** The employee form, with the Pay section right after Employment when the user may see pay. */
+export function employeeFields(withPay: boolean): FieldSpec[] {
+  if (!withPay) return profileFields;
+  const i = profileFields.findIndex((f) => f.name === "_h2");
+  return [...profileFields.slice(0, i), ...payFields, ...profileFields.slice(i)];
+}

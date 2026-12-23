@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { getEmployee, loansWithBalance, finalizedItems, LOAN_LABELS } from "@/lib/server/payroll";
 import { auditTrail } from "@/lib/server/queries/audit";
 import { sp, type SearchParams } from "@/lib/server/queries/common";
-import { centsInput, toCents, toCentsOrNull, peso } from "@/lib/money";
+import { toCents, toCentsOrNull, peso } from "@/lib/money";
 import { formatDate, todayISO } from "@/lib/dates";
 import { Card, Alert, Badge, Money } from "@/components/ui";
 import { SimpleForm } from "@/components/SimpleForm";
 import { DeleteButton } from "@/components/client";
 import { AuditTrail } from "@/components/AuditTrail";
-import { savePayRatesAction, saveLoanAction, deleteLoanAction } from "../../actions";
-import { payRateFields, loanFields } from "../../fields";
+import { saveLoanAction, deleteLoanAction } from "../../actions";
+import { loanFields } from "../../fields";
 import { missingGovIds } from "@/lib/employees";
 
 export default async function EmployeePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<SearchParams> }) {
@@ -30,13 +30,21 @@ export default async function EmployeePage({ params, searchParams }: { params: P
         </div>
         <div className="flex gap-2"><Link href={`/employees/${id}`} className="btn-secondary">Employee record</Link><Link href="/payroll/employees" className="btn-ghost">All pay rates</Link></div>
       </div>
-      {sp(q, "saved") === "1" && <Alert level="success">Pay rates saved.</Alert>}
-      {missingGovIds(e).length > 0 && <Alert level="warning">Missing {missingGovIds(e).join(", ")} — add them in the <Link href={`/employees/${id}`} className="font-medium underline">employee record</Link> before filing remittances.</Alert>}
+            {missingGovIds(e).length > 0 && <Alert level="warning">Missing {missingGovIds(e).join(", ")} — add them in the <Link href={`/employees/${id}`} className="font-medium underline">employee record</Link> before filing remittances.</Alert>}
       {sp(q, "saved") === "loan" && <Alert level="success">Loan / cash advance saved. It will be deducted from the next pay run.</Alert>}
-      <Card title="Pay rates">
-        <SimpleForm action={savePayRatesAction} hidden={{ id }} fields={payRateFields} submitLabel="Save pay rates" cancelHref="/payroll/employees"
-          initial={{ isMinimumWageEarner: e.isMinimumWageEarner, dailyRate: centsInput(toCents(e.dailyRate) || null), tripRate: centsInput(toCents(e.tripRate) || null), otHourlyRate: centsInput(toCentsOrNull(e.otHourlyRate)) }} />
-        <p className="mt-3 text-xs text-slate-500">New rates apply to pay runs created from now on. Draft runs keep the rate they were created with.</p>
+      <Card title="Pay rates" actions={<Link href={`/employees/${id}#edit`} className="text-sm text-brand-700 hover:underline">Edit in employee record</Link>}>
+        {(() => {
+          const daily = toCents(e.dailyRate), trip = toCents(e.tripRate), ot = toCentsOrNull(e.otHourlyRate);
+          if (!daily && !trip) return <p className="text-sm text-amber-700">No pay rate yet — not included in pay runs. <Link href={`/employees/${id}#edit`} className="font-medium underline">Set it in the employee record</Link>.</p>;
+          return (
+            <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+              <div><dt className="text-xs font-medium text-slate-500">Daily rate</dt><dd className="mt-0.5 font-semibold">{daily ? peso(daily) : "—"}</dd></div>
+              <div><dt className="text-xs font-medium text-slate-500">Per trip</dt><dd className="mt-0.5 font-semibold">{trip ? peso(trip) : "—"}</dd></div>
+              <div><dt className="text-xs font-medium text-slate-500">OT per hour</dt><dd className="mt-0.5 font-semibold">{ot ? peso(ot) : <span className="font-normal text-slate-500">auto (daily ÷ 8 × 125%)</span>}</dd></div>
+              <div><dt className="text-xs font-medium text-slate-500">Withholding tax</dt><dd className="mt-0.5">{e.isMinimumWageEarner ? <Badge color="gray">Minimum wage — exempt</Badge> : "Regular"}</dd></div>
+            </dl>
+          );
+        })()}
       </Card>
       <Card title="Loans & cash advances" bodyClass="">
         {loans.length === 0 ? <p className="p-4 text-sm text-slate-500">None.</p> : (

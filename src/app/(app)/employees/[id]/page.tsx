@@ -9,13 +9,13 @@ import { auditTrail } from "@/lib/server/queries/audit";
 import { sp, VEHICLE_LABELS, type SearchParams } from "@/lib/server/queries/common";
 import { employeeExpiries, missingGovIds, serviceLength, yearsBetween, EXPIRY_DOCS } from "@/lib/employees";
 import { formatDate, todayISO } from "@/lib/dates";
-import { peso, toCents } from "@/lib/money";
+import { peso, toCents, toCentsOrNull, centsInput } from "@/lib/money";
 import { Card, Alert, Badge } from "@/components/ui";
 import { SimpleForm } from "@/components/SimpleForm";
 import { AttachmentList } from "@/components/Attachments";
 import { AuditTrail } from "@/components/AuditTrail";
 import { saveEmployeeProfileAction, uploadEmployeeDocsAction, deleteEmployeeDocAction } from "../actions";
-import { profileFields } from "../fields";
+import { employeeFields } from "../fields";
 
 export const metadata = { title: "Employee" };
 
@@ -44,10 +44,10 @@ export default async function EmployeeProfilePage({ params, searchParams }: { pa
             {e.active ? <Badge color="green">Active</Badge> : <Badge>{e.dateSeparated ? `Separated ${formatDate(e.dateSeparated)}` : "Inactive"}</Badge>}
           </p>
         </div>
-        {showPay && <Link href={`/payroll/employees/${id}`} className="btn-secondary"><Wallet className="h-4 w-4" />Pay rates, loans & payslips</Link>}
+        {showPay && <Link href={`/payroll/employees/${id}`} className="btn-secondary"><Wallet className="h-4 w-4" />Loans & payslips</Link>}
       </div>
 
-      {saved === "new" && <Alert level="success">Employee added.{showPay && <> Next, set the pay rate under <Link href={`/payroll/employees/${id}`} className="font-medium underline">Payroll → Pay rates</Link> so they are included in pay runs.</>}</Alert>}
+      {saved === "new" && <Alert level="success">Employee added.{showPay && !daily && !trip && <> No pay rate yet — add it in <a href="#edit" className="font-medium underline">Edit employee record → Pay</a> so they are included in pay runs.</>}</Alert>}
       {saved === "1" && <Alert level="success">Employee record saved.</Alert>}
       {saved === "docs" && <Alert level="success">Document uploaded.</Alert>}
 
@@ -61,7 +61,7 @@ export default async function EmployeeProfilePage({ params, searchParams }: { pa
             <Item label="Mobile">{e.mobile && <a href={`tel:${e.mobile.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 text-brand-700 hover:underline"><Phone className="h-3.5 w-3.5" />{e.mobile}</a>}</Item>
             <Item label="Civil status">{e.civilStatus}</Item>
             <div className="col-span-2"><Item label="Emergency contact">{e.emergencyName && <>{e.emergencyName}{e.emergencyRelationship && ` (${e.emergencyRelationship})`}{e.emergencyPhone && <span className="block text-xs text-slate-500">{e.emergencyPhone}</span>}</>}</Item></div>
-            {showPay && <div className="col-span-2"><Item label="Pay">{daily || trip ? <>{daily > 0 && `${peso(daily)}/day`}{daily > 0 && trip > 0 && " · "}{trip > 0 && `${peso(trip)}/trip`}{e.isMinimumWageEarner && " · MWE"}</> : <span className="text-amber-700">No pay rate yet — not included in pay runs</span>}</Item></div>}
+            {showPay && <div className="col-span-2"><Item label="Pay">{daily || trip ? <>{daily > 0 && `${peso(daily)}/day`}{daily > 0 && trip > 0 && " · "}{trip > 0 && `${peso(trip)}/trip`}{e.isMinimumWageEarner && " · MWE"}</> : <a href="#edit" className="text-amber-700 hover:underline">No pay rate yet — not included in pay runs</a>}</Item></div>}
           </dl>
         </Card>
 
@@ -95,9 +95,12 @@ export default async function EmployeeProfilePage({ params, searchParams }: { pa
         </Card>
       </div>
 
-      <Card title="Edit employee record">
-        <SimpleForm action={saveEmployeeProfileAction} hidden={{ id }} fields={profileFields} submitLabel="Save employee" cancelHref="/employees" initial={e as never} />
-      </Card>
+      <div id="edit" className="scroll-mt-4">
+        <Card title="Edit employee record">
+          <SimpleForm action={saveEmployeeProfileAction} hidden={showPay ? { id, _pay: "1" } : { id }} fields={employeeFields(showPay)} submitLabel="Save employee" cancelHref="/employees"
+            initial={formInitial(e, showPay) as never} />
+        </Card>
+      </div>
 
       <div id="documents">
         <Card title={`Documents (${docs.length})`}>
@@ -112,6 +115,13 @@ export default async function EmployeeProfilePage({ params, searchParams }: { pa
       <Card title="History"><AuditTrail rows={trail} /></Card>
     </div>
   );
+}
+
+/** Form values sent to the browser: pay is left out entirely for users who may not see it. */
+function formInitial(e: NonNullable<Awaited<ReturnType<typeof getEmployee>>>, withPay: boolean) {
+  const { dailyRate, tripRate, otHourlyRate, isMinimumWageEarner, ...rest } = e;
+  if (!withPay) return rest;
+  return { ...rest, isMinimumWageEarner, dailyRate: centsInput(toCents(dailyRate) || null), tripRate: centsInput(toCents(tripRate) || null), otHourlyRate: centsInput(toCentsOrNull(otHourlyRate)) };
 }
 
 function Item({ label, children }: { label: string; children: React.ReactNode }) {

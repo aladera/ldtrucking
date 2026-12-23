@@ -7,7 +7,8 @@ import { audit } from "./audit";
 import { UserError } from "./action";
 import type { CurrentUser } from "./auth";
 import type { z } from "zod";
-import type { employeeProfileSchema } from "@/lib/validation";
+import type { employeeProfileSchema, employeePaySchema } from "@/lib/validation";
+import { centsToDb } from "@/lib/money";
 
 type Actor = Pick<CurrentUser, "id" | "name">;
 const E = schema.employees;
@@ -36,10 +37,13 @@ export async function employeeCounts() {
 }
 
 type ProfileInput = z.infer<typeof employeeProfileSchema>;
+type PayInput = z.infer<typeof employeePaySchema>;
 
-export async function saveEmployeeProfile(user: Actor, id: string | null, v: ProfileInput) {
+/** Saves the employee record. `pay` is given only when the user may edit pay (payroll permission). */
+export async function saveEmployeeProfile(user: Actor, id: string | null, v: ProfileInput, pay?: PayInput) {
+  const payVals = pay && { dailyRate: centsToDb(pay.dailyRate ?? 0), tripRate: centsToDb(pay.tripRate ?? 0), otHourlyRate: pay.otHourlyRate == null ? null : centsToDb(pay.otHourlyRate), isMinimumWageEarner: pay.isMinimumWageEarner };
   // Someone with a separation date that has already passed is no longer active.
-  const vals = { ...v, active: v.dateSeparated && v.dateSeparated <= todayISO() ? false : v.active };
+  const vals = { ...v, ...payVals, active: v.dateSeparated && v.dateSeparated <= todayISO() ? false : v.active };
   return db.transaction(async (tx) => {
     if (vals.employeeNo) {
       const dup = await tx.select({ id: E.id, name: E.name }).from(E).where(eq(E.employeeNo, vals.employeeNo));
@@ -50,12 +54,13 @@ export async function saveEmployeeProfile(user: Actor, id: string | null, v: Pro
       const [before] = await tx.select().from(E).where(eq(E.id, id));
       if (!before) throw new UserError("Employee not found.");
       const [after] = await tx.update(E).set({ ...vals, updatedById: user.id }).where(eq(E.id, id)).returning();
+      const payNote = payVals && (before.dailyRate !== after.dailyRate || before.tripRate !== after.tripRate || before.otHourlyRate !== after.otHourlyRate || before.isMinimumWageEarner !== after.isMinimumWageEarner) ? ` — pay ₱${after.dailyRate}/day, ₱${after.tripRate}/trip` : "";
       const note = before.active && !after.active ? ` — marked inactive${after.dateSeparated ? ` (separated ${after.dateSeparated})` : ""}` : !before.active && after.active ? " — reactivated" : "";
-      await audit(tx, user, "UPDATE", "employee", id, `Updated employee record of ${v.name}${note}`, before, after);
+      await audit(tx, user, "UPDATE", "employee", id, `Updated employee record of ${v.name}${note}${payNote}`, before, after);
       return after;
     }
-    const [row] = await tx.insert(E).values({ ...vals, dailyRate: "0", tripRate: "0", createdById: user.id, updatedById: user.id }).returning();
-    await audit(tx, user, "CREATE", "employee", row.id, `Added employee ${v.name} (${v.position})`, undefined, row);
+    const [row] = await tx.insert(E).values({ dailyRate: "0", tripRate: "0", ...vals, createdById: user.id, updatedById: user.id }).returning();
+    await audit(tx, user, "CREATE", "employee", row.id, `Added employee ${v.name} (${v.position})${payVals && (row.dailyRate !== "0.00" || row.tripRate !== "0.00") ? ` — pay ₱${row.dailyRate}/day, ₱${row.tripRate}/trip` : ""}`, undefined, row);
     return row;
   });
 }

@@ -2,7 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/lib/server/auth";
 import { parseForm, runAction, UserError, type FormState } from "@/lib/server/action";
-import { employeeProfileSchema } from "@/lib/validation";
+import { employeeProfileSchema, employeePaySchema } from "@/lib/validation";
+import { can } from "@/lib/permissions";
 import { saveEmployeeProfile } from "@/lib/server/employees";
 import { saveUploads, removeAttachment } from "@/lib/server/attachments";
 import { db, schema } from "@/db";
@@ -14,7 +15,9 @@ export async function saveEmployeeProfileAction(_: FormState, fd: FormData): Pro
   return runAction(fd, async () => {
     const user = await requirePermission("employees");
     const id = String(fd.get("id") ?? "") || null;
-    const row = await saveEmployeeProfile(user, id, parseForm(employeeProfileSchema, fd));
+    // Pay fields are on the form only for users who may see payroll; ignore them from anyone else.
+    const pay = fd.get("_pay") === "1" && can(user.role, "payroll") ? parseForm(employeePaySchema, fd) : undefined;
+    const row = await saveEmployeeProfile(user, id, parseForm(employeeProfileSchema, fd), pay);
     refresh();
     return { ok: true, redirectTo: `/employees/${row.id}?saved=${id ? "1" : "new"}` };
   });
